@@ -26,32 +26,43 @@
     .brand { color:#d9efff; font-size: .82rem; letter-spacing:.16em; font-weight:800; }
     .pill { color:var(--cyan); border:1px solid rgba(103,232,249,.35); background:rgba(8,145,178,.10); border-radius:999px; padding:8px 12px; font-size:.72rem; letter-spacing:.08em; }
     .hero-layout {
-      display:grid; grid-template-columns:1.05fr .95fr; align-items:center;
-      gap:34px; padding:38px 0 8px;
+      display:grid; grid-template-columns:minmax(0, 1.08fr) minmax(300px, .92fr);
+      align-items:center; gap:clamp(28px, 5vw, 76px);
+      padding:54px 0 46px;
     }
+    .hero-copy { min-width:0; }
     .hero-copy h1 {
-      margin:0 0 16px; font-size:clamp(2.1rem, 4.2vw, 3.55rem);
-      line-height:1.12; letter-spacing:-.055em;
+      margin:0 0 20px; font-size:clamp(2.35rem, 4.6vw, 4rem);
+      line-height:1.13; letter-spacing:-.065em; font-weight:900;
     }
-    .hero-copy h1 span { color:var(--blue); text-shadow:0 0 24px rgba(56,189,248,.32); }
-    .hero-copy .subtitle { text-align:left; }
+    .hero-copy h1 span {
+      color:var(--blue);
+      text-shadow:0 0 26px rgba(56,189,248,.27);
+    }
+    .hero-copy .subtitle { text-align:left; max-width:520px; }
     .hero-school-panel {
-      min-height:210px; display:flex; align-items:center; justify-content:center;
-      padding:26px; text-align:center; position:relative; overflow:hidden;
-      border:1px solid rgba(56,189,248,.18); border-radius:24px;
-      background:linear-gradient(135deg, rgba(14,45,75,.30), rgba(7,20,38,.10));
+      min-height:230px; display:flex; flex-direction:column;
+      align-items:flex-end; justify-content:center; text-align:right;
+      position:relative; padding:24px 4px 24px 28px;
+      border:0; border-left:1px solid rgba(103,232,249,.28);
+      border-radius:0; background:transparent;
     }
-    .hero-school-panel::before {
-      content:""; position:absolute; inset:12px; border:1px solid rgba(103,232,249,.10);
-      border-radius:17px; pointer-events:none;
+    .school-eyebrow {
+      color:var(--cyan); font-size:.72rem; font-weight:800;
+      letter-spacing:.2em; margin-bottom:18px;
     }
     .hero-school {
-      position:relative; color:#f4f9ff; font-size:clamp(2.2rem, 4.3vw, 4rem);
-      line-height:1.18; font-weight:900; letter-spacing:-.075em;
-      text-shadow:0 0 34px rgba(56,189,248,.24);
+      color:#f4f9ff; font-size:clamp(2.55rem, 5.1vw, 4.8rem);
+      line-height:1.12; font-weight:900; letter-spacing:-.085em;
+      text-shadow:0 0 34px rgba(56,189,248,.20);
       word-break:keep-all;
     }
-    .stats { margin-top:28px; }
+    .school-rule {
+      width:min(220px, 75%); height:2px; margin-top:24px;
+      background:linear-gradient(90deg, transparent, var(--blue));
+      opacity:.8;
+    }
+    .stats { margin-top:30px; }
     .subtitle { color:var(--muted); margin:0; line-height:1.7; font-size:1rem; }
     .stats { display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
     .stat { min-width:145px; padding:14px 17px; border:1px solid var(--line); border-radius:14px; background:rgba(13,29,49,.78); }
@@ -83,15 +94,21 @@
     footer { border-top:1px solid var(--line); padding:22px 0 34px; color:#71869d; font-size:.78rem; text-align:center; }
     @media (max-width:850px) {
       .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .hero-layout { grid-template-columns:1fr .9fr; gap:20px; }
-      .hero-school { font-size:clamp(2rem, 5vw, 3rem); }
+      .hero-layout { grid-template-columns:minmax(0,1fr) minmax(250px,.85fr); gap:24px; }
+      .hero-copy h1 { font-size:clamp(2.2rem, 5vw, 3.2rem); }
+      .hero-school { font-size:clamp(2.25rem, 5vw, 3.5rem); }
     }
-    @media (max-width:560px) {
+    @media (max-width:600px) {
       .wrap { width:min(100% - 26px, 1180px); }
       header { padding-top:23px; }
-      .hero-layout { grid-template-columns:1fr; gap:22px; padding-top:30px; }
-      .hero-school-panel { min-height:135px; }
-      .hero-school { font-size:clamp(2rem, 9vw, 3rem); }
+      .hero-layout { grid-template-columns:1fr; gap:28px; padding:38px 0 28px; }
+      .hero-copy h1 { font-size:clamp(2.35rem, 10vw, 3.2rem); }
+      .hero-school-panel { min-height:0; align-items:flex-start; text-align:left; padding:22px 0 8px 18px; }
+      .hero-school { font-size:clamp(2.4rem, 10vw, 3.5rem); }
+      .school-rule { background:linear-gradient(90deg, var(--blue), transparent); }
+      .stats { gap:8px; margin-top:24px; }
+      .stat { min-width:0; flex:1; padding:12px 11px; }
+      .stat strong { font-size:1.3rem; }
       .grid { grid-template-columns:1fr; gap:11px; }
       .card { min-height:190px; }
       .section-head { display:block; }
@@ -116,7 +133,9 @@
           </div>
         </div>
         <div class="hero-school-panel" aria-label="동인고등학교">
+          <div class="school-eyebrow">DONGIN HIGH SCHOOL</div>
           <div class="hero-school">동인고등학교</div>
+          <div class="school-rule"></div>
         </div>
       </div>
     </div>
