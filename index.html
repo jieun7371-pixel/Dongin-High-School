@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+  <title>동인고등학교 바이브코딩 작품 전시관</title>
+  <style>
+    :root {
+      --bg: #06111f; --panel: #0d1d31; --panel2: #102640;
+      --line: rgba(83, 163, 255, .23); --blue: #38bdf8;
+      --cyan: #67e8f9; --text: #edf6ff; --muted: #9bb0c8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse at 15% 0%, rgba(14, 116, 184, .22), transparent 38%),
+        radial-gradient(ellipse at 90% 15%, rgba(37, 99, 235, .15), transparent 32%),
+        var(--bg);
+    }
+    .wrap { width: min(1180px, calc(100% - 36px)); margin: auto; }
+    header { padding: 34px 0 28px; border-bottom: 1px solid var(--line); }
+    .topline { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { color:#d9efff; font-size: .82rem; letter-spacing:.16em; font-weight:800; }
+    .pill { color:var(--cyan); border:1px solid rgba(103,232,249,.35); background:rgba(8,145,178,.10); border-radius:999px; padding:8px 12px; font-size:.72rem; letter-spacing:.08em; }
+    h1 { margin:42px 0 12px; font-size:clamp(2rem, 5vw, 3.6rem); line-height:1.12; letter-spacing:-.055em; }
+    h1 span { color:var(--blue); text-shadow:0 0 24px rgba(56,189,248,.32); }
+    .subtitle { color:var(--muted); margin:0; line-height:1.7; font-size:1rem; }
+    .stats { display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
+    .stat { min-width:145px; padding:14px 17px; border:1px solid var(--line); border-radius:14px; background:rgba(13,29,49,.78); }
+    .stat strong { display:block; font-size:1.5rem; color:var(--cyan); }
+    .stat small { color:var(--muted); }
+    main { padding:30px 0 64px; }
+    .section-head { display:flex; justify-content:space-between; align-items:end; gap:14px; margin-bottom:18px; }
+    h2 { margin:0; font-size:1.35rem; letter-spacing:-.03em; }
+    .hint { color:var(--muted); font-size:.86rem; margin:7px 0 0; }
+    .grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:15px; }
+    .card {
+      position:relative; min-height:210px; padding:19px; overflow:hidden;
+      border:1px solid var(--line); border-radius:17px;
+      background:linear-gradient(145deg, rgba(16,38,64,.96), rgba(9,24,42,.96));
+      transition:transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .card:hover { transform:translateY(-3px); border-color:rgba(56,189,248,.65); box-shadow:0 12px 34px rgba(0,0,0,.22), 0 0 22px rgba(14,165,233,.08); }
+    .card.empty { background:rgba(10,25,43,.62); border-style:dashed; }
+    .card-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .number { color:var(--blue); font-size:1.6rem; font-weight:850; letter-spacing:-.05em; }
+    .status { font-size:.7rem; border-radius:999px; padding:6px 9px; color:#a8bacd; background:rgba(148,163,184,.10); border:1px solid rgba(148,163,184,.18); }
+    .status.ready { color:#a5f3fc; background:rgba(6,182,212,.10); border-color:rgba(103,232,249,.25); }
+    .work-title { font-size:1.08rem; font-weight:750; margin:18px 0 7px; overflow-wrap:anywhere; }
+    .creator { color:#b7d8f2; font-size:.85rem; margin:0 0 10px; }
+    .desc { color:var(--muted); font-size:.84rem; line-height:1.55; margin:0; min-height:40px; overflow-wrap:anywhere; }
+    .empty-text { color:#71869d; font-size:.9rem; margin-top:30px; }
+    .open { display:inline-flex; align-items:center; gap:7px; margin-top:17px; color:#06111f; background:linear-gradient(90deg,#38bdf8,#67e8f9); border-radius:9px; padding:9px 13px; font-size:.82rem; font-weight:800; text-decoration:none; }
+    .open:hover { filter:brightness(1.08); }
+    footer { border-top:1px solid var(--line); padding:22px 0 34px; color:#71869d; font-size:.78rem; text-align:center; }
+    @media (max-width:850px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:560px) {
+      .wrap { width:min(100% - 26px, 1180px); }
+      header { padding-top:23px; } h1 { margin-top:32px; }
+      .grid { grid-template-columns:1fr; gap:11px; }
+      .card { min-height:190px; }
+      .section-head { display:block; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="topline">
+        <div class="brand">DONGIN HIGH SCHOOL</div>
+        <div class="pill">VIBE CODING EXHIBITION</div>
+      </div>
+      <h1>상상을 코드로,<br><span>작품으로 만나다.</span></h1>
+      <p class="subtitle">동인고등학교 바이브코딩 작품 전시관<br>학생들의 아이디어와 도전이 담긴 디지털 작품을 만나보세요.</p>
+      <div class="stats">
+        <div class="stat"><strong id="totalCount">30</strong><small>전체 전시 번호</small></div>
+        <div class="stat"><strong id="registeredCount">0</strong><small>등록된 작품</small></div>
+        <div class="stat"><strong id="emptyCount">30</strong><small>미등록 번호</small></div>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="section-head">
+      <div>
+        <h2>STUDENT GALLERY</h2>
+        <p class="hint">번호를 기준으로 작품을 전시합니다. 작품이 등록되지 않은 번호는 빈 카드로 표시됩니다.</p>
+      </div>
+    </div>
+    <section class="grid" id="gallery" aria-label="학생 작품 목록">
+      <p class="hint">작품 목록을 불러오는 중입니다...</p>
+    </section>
+  </main>
+  <footer><div class="wrap">DONGIN HIGH SCHOOL · VIBE CODING EXHIBITION</div></footer>
+  <script>
+    const gallery = document.getElementById('gallery');
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[ch]));
+
+    function render(items) {
+      items.sort((a,b) => Number(a.number) - Number(b.number));
+      const ready = items.filter(item => item.file && item.title && item.creator);
+      document.getElementById('totalCount').textContent = items.length;
+      document.getElementById('registeredCount').textContent = ready.length;
+      document.getElementById('emptyCount').textContent = items.length - ready.length;
+
+      gallery.innerHTML = items.map(item => {
+        const isReady = Boolean(item.file && item.title && item.creator);
+        const number = escapeHTML(item.number);
+        if (!isReady) {
+          return `<article class="card empty">
+            <div class="card-top"><div class="number">${number}</div><span class="status">작품 미등록</span></div>
+            <div class="empty-text">아직 등록된 작품이 없습니다.</div>
+          </article>`;
+        }
+        const file = escapeHTML(item.file);
+        return `<article class="card">
+          <div class="card-top"><div class="number">${number}</div><span class="status ready">작품 등록 완료</span></div>
+          <div class="work-title">${escapeHTML(item.title)}</div>
+          <p class="creator">MADE BY · ${escapeHTML(item.creator)}</p>
+          <p class="desc">${escapeHTML(item.description || '작품 소개가 등록되지 않았습니다.')}</p>
+          <a class="open" href="${file}" target="_blank" rel="noopener noreferrer">작품 실행하기 ↗</a>
+        </article>`;
+      }).join('');
+    }
+
+    fetch('./works.json')
+      .then(response => {
+        if (!response.ok) throw new Error('works.json을 불러오지 못했습니다.');
+        return response.json();
+      })
+      .then(render)
+      .catch(error => {
+        gallery.innerHTML = `<p class="hint">작품 목록을 불러오지 못했습니다. GitHub 저장소에 works.json 파일이 있는지 확인해 주세요.</p>`;
+        console.error(error);
+      });
+  </script>
+</body>
+</html>
