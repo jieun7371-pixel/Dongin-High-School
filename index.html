@@ -154,47 +154,110 @@
   <footer><div class="wrap">DONGIN HIGH SCHOOL · VIBE CODING EXHIBITION</div></footer>
   <script>
     const gallery = document.getElementById('gallery');
+    const OWNER = 'jieun7371-pixel';
+    const REPO = 'Dongin-High-School';
+    const BRANCH = 'main';
+    const SITE_BASE = 'https://jieun7371-pixel.github.io/Dongin-High-School/';
+    const API_TREE = `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
+
     const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
       '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
     }[ch]));
 
+    function makeEmptyItems() {
+      return Array.from({ length: 30 }, (_, i) => ({
+        number: String(i + 1).padStart(2, '0'),
+        creator: '',
+        title: '',
+        file: ''
+      }));
+    }
+
+    function fileUrl(path) {
+      return SITE_BASE + path.split('/').map(encodeURIComponent).join('/');
+    }
+
     function render(items) {
-      items.sort((a,b) => Number(a.number) - Number(b.number));
-      const ready = items.filter(item => item.file && item.title && item.creator);
+      items.sort((a, b) => Number(a.number) - Number(b.number));
+      const ready = items.filter(item => item.file && item.creator);
       document.getElementById('totalCount').textContent = items.length;
       document.getElementById('registeredCount').textContent = ready.length;
       document.getElementById('emptyCount').textContent = items.length - ready.length;
 
       gallery.innerHTML = items.map(item => {
-        const isReady = Boolean(item.file && item.title && item.creator);
         const number = escapeHTML(item.number);
-        if (!isReady) {
+        if (!item.file || !item.creator) {
           return `<article class="card empty">
             <div class="card-top"><div class="number">${number}</div><span class="status">작품 미등록</span></div>
             <div class="empty-text">아직 등록된 작품이 없습니다.</div>
           </article>`;
         }
-        const file = escapeHTML(item.file);
+
         return `<article class="card">
           <div class="card-top"><div class="number">${number}</div><span class="status ready">작품 등록 완료</span></div>
-          <div class="work-title">${escapeHTML(item.title)}</div>
+          <div class="work-title">${escapeHTML(item.title || item.creator + '의 작품')}</div>
           <p class="creator">MADE BY · ${escapeHTML(item.creator)}</p>
-          <p class="desc">${escapeHTML(item.description || '작품 소개가 등록되지 않았습니다.')}</p>
-          <a class="open" href="${file}" target="_blank" rel="noopener noreferrer">작품 실행하기 ↗</a>
+          <p class="desc">파일명으로 자동 등록된 학생 작품입니다.</p>
+          <a class="open" href="${escapeHTML(item.file)}" target="_blank" rel="noopener noreferrer">작품 실행하기 ↗</a>
         </article>`;
       }).join('');
     }
 
-    fetch('./works.json')
-      .then(response => {
-        if (!response.ok) throw new Error('works.json을 불러오지 못했습니다.');
-        return response.json();
-      })
-      .then(render)
-      .catch(error => {
-        gallery.innerHTML = `<p class="hint">작품 목록을 불러오지 못했습니다. GitHub 저장소에 works.json 파일이 있는지 확인해 주세요.</p>`;
+    async function loadWorks() {
+      gallery.innerHTML = '<p class="hint">GitHub 저장소에서 학생 작품을 확인하고 있습니다...</p>';
+
+      try {
+        const response = await fetch(API_TREE, {
+          headers: { 'Accept': 'application/vnd.github+json' },
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          if (response.status === 403) {
+            throw new Error('GitHub API 요청 한도에 도달했습니다. 잠시 후 다시 접속해 주세요.');
+          }
+          throw new Error(`GitHub 저장소를 읽지 못했습니다. (오류 ${response.status})`);
+        }
+
+        const data = await response.json();
+        if (data.truncated) {
+          throw new Error('저장소 파일이 너무 많아 전체 목록을 가져오지 못했습니다.');
+        }
+
+        const items = makeEmptyItems();
+        const seen = new Set();
+
+        for (const entry of (data.tree || [])) {
+          if (entry.type !== 'blob' || !entry.path.toLowerCase().endsWith('.html')) continue;
+
+          // 허용 예시:
+          // works/01/01_안지은.html
+          // works/01_안지은.html
+          const match = entry.path.match(/^works\/(?:[^/]+\/)*?(\d{2})_([^/]+)\.html$/i);
+          if (!match) continue;
+
+          const number = match[1];
+          const creator = match[2].trim();
+          const numberValue = Number(number);
+          if (numberValue < 1 || numberValue > 30 || !creator) continue;
+
+          // 번호당 첫 번째로 찾은 HTML 작품 한 개를 표시합니다.
+          if (seen.has(number)) continue;
+          seen.add(number);
+
+          const target = items[numberValue - 1];
+          target.creator = creator;
+          target.title = `${creator}의 작품`;
+          target.file = fileUrl(entry.path);
+        }
+
+        render(items);
+      } catch (error) {
         console.error(error);
-      });
+        gallery.innerHTML = `<p class="hint">${escapeHTML(error.message)}<br>파일이 <strong>works/번호/번호_이름.html</strong> 형식으로 저장되어 있는지도 확인해 주세요.</p>`;
+      }
+    }
+
+    loadWorks();
   </script>
 </body>
 </html>
