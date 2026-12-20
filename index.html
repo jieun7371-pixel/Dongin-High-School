@@ -116,7 +116,7 @@
     .qr-modal.open { display:flex; }
     .qr-modal-img {
       width:min(78vmin, 600px); height:min(78vmin, 600px); padding:clamp(16px, 3vmin, 32px);
-      background:#fff; border-radius:24px; box-shadow:0 0 70px rgba(56,189,248,.35); cursor:default;
+      background:#fff; border-radius:24px; box-shadow:0 0 70px rgba(56,189,248,.35); cursor:zoom-out;
     }
     .qr-modal-img svg { display:block; width:100%; height:100%; }
     .qr-modal-caption { color:var(--text); font-size:clamp(1rem, 2.4vmin, 1.4rem); font-weight:700; text-align:center; word-break:keep-all; }
@@ -317,7 +317,7 @@
       const open = () => { modal.classList.add('open'); };
       const close = () => { modal.classList.remove('open'); };
       openBtn.addEventListener('click', open);
-      modal.addEventListener('click', e => { if (e.target !== box && !box.contains(e.target)) close(); });
+      modal.addEventListener('click', close); // 어디를 눌러도 닫힘 (QR 이미지 포함)
       document.getElementById('qrClose').addEventListener('click', close);
       document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     })();
