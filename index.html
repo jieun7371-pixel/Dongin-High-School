@@ -91,6 +91,19 @@
     .empty-text { color:#71869d; font-size:.9rem; margin-top:30px; }
     .open { display:inline-flex; align-items:center; gap:7px; margin-top:17px; color:#06111f; background:linear-gradient(90deg,#38bdf8,#67e8f9); border-radius:9px; padding:9px 13px; font-size:.82rem; font-weight:800; text-decoration:none; }
     .open:hover { filter:brightness(1.08); }
+
+    .qr-box {
+      display:flex; align-items:center; justify-content:flex-end; gap:18px;
+      margin-top:26px;
+    }
+    .qr-text { text-align:right; }
+    .qr-text strong { display:block; color:var(--cyan); font-size:.72rem; letter-spacing:.2em; margin-bottom:8px; }
+    .qr-text span { color:var(--muted); font-size:.9rem; line-height:1.6; word-break:keep-all; }
+    .qr-img {
+      width:132px; height:132px; flex:none; padding:10px; background:#fff; border-radius:14px;
+      box-shadow:0 0 28px rgba(56,189,248,.28);
+    }
+    .qr-img svg { display:block; width:100%; height:100%; }
     footer { border-top:1px solid var(--line); padding:22px 0 34px; color:#71869d; font-size:.78rem; text-align:center; }
     @media (max-width:850px) {
       .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -106,6 +119,8 @@
       .hero-school-panel { min-height:0; align-items:flex-start; text-align:left; padding:22px 0 8px 18px; }
       .hero-school { font-size:clamp(2.4rem, 10vw, 3.5rem); }
       .school-rule { background:linear-gradient(90deg, var(--blue), transparent); }
+      .qr-box { justify-content:flex-start; flex-direction:row-reverse; }
+      .qr-text { text-align:left; }
       .stats { gap:8px; margin-top:24px; }
       .stat { min-width:0; flex:1; padding:12px 11px; }
       .stat strong { font-size:1.3rem; }
@@ -136,6 +151,10 @@
           <div class="school-eyebrow">DONGIN HIGH SCHOOL</div>
           <div class="hero-school">동인고등학교</div>
           <div class="school-rule"></div>
+          <div class="qr-box">
+            <div class="qr-text"><strong>SCAN ME</strong><span>휴대폰 카메라로 스캔하면<br>작품 전시관에 바로 접속해요</span></div>
+            <a class="qr-img" href="https://jieun7371-pixel.github.io/Dongin-High-School/" aria-label="작품 전시관 QR 코드"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#06111f" d="M0 0.5h7m1 0h1m5 0h5m2 0h4m1 0h7m-33 1h1m5 0h1m3 0h3m3 0h2m1 0h2m3 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h5m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m1 0h2m3 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h1m2 0h1m3 0h4m1 0h2m2 0h1m-25 1h1m3 0h1m1 0h4m1 0h1m2 0h1m1 0h2m3 0h1m2 0h6m2 0h1m-33 1h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h4m1 0h1m2 0h3m1 0h1m3 0h3m-32 1h1m3 0h3m1 0h2m1 0h2m2 0h3m2 0h2m1 0h2m1 0h1m2 0h1m-30 1h1m2 0h3m1 0h2m2 0h2m1 0h4m3 0h1m1 0h3m5 0h2m-33 1h2m3 0h4m1 0h1m1 0h4m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-30 1h2m5 0h1m1 0h1m1 0h1m4 0h3m3 0h2m1 0h1m1 0h1m1 0h1m-30 1h3m2 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m1 0h5m3 0h2m-31 1h5m1 0h2m1 0h2m1 0h2m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m-29 1h2m1 0h2m1 0h1m3 0h1m1 0h4m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m-30 1h3m2 0h3m2 0h7m3 0h2m1 0h1m3 0h3m-32 1h3m1 0h1m1 0h3m1 0h1m2 0h4m1 0h1m3 0h6m1 0h1m1 0h1m-29 1h1m3 0h1m3 0h1m1 0h1m1 0h1m5 0h1m1 0h2m1 0h2m3 0h1m-30 1h2m1 0h4m4 0h1m2 0h1m2 0h4m1 0h3m1 0h2m1 0h1m-32 1h1m1 0h2m1 0h1m1 0h2m3 0h3m2 0h2m4 0h1m1 0h1m1 0h1m1 0h3m-27 1h2m2 0h3m2 0h2m2 0h1m1 0h1m2 0h1m2 0h2m1 0h1m1 0h1m-30 1h1m1 0h1m3 0h2m2 0h2m1 0h3m1 0h3m1 0h1m2 0h1m4 0h1m-32 1h2m1 0h2m1 0h4m1 0h2m1 0h1m1 0h2m3 0h1m1 0h6m3 0h1m-25 1h3m1 0h5m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m-32 1h7m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m-32 1h1m5 0h1m2 0h2m3 0h5m1 0h2m2 0h1m3 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m3 0h4m2 0h1m1 0h3m1 0h6m-30 1h1m1 0h3m1 0h1m2 0h1m3 0h1m2 0h1m6 0h2m1 0h4m-30 1h1m1 0h3m1 0h1m3 0h5m1 0h1m1 0h1m2 0h4m1 0h3m1 0h1m-31 1h1m5 0h1m2 0h1m3 0h2m2 0h2m2 0h1m1 0h1m1 0h2m-27 1h7m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m5 0h1"/></svg></a>
+          </div>
         </div>
       </div>
     </div>
