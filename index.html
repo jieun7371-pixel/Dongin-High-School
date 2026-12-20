@@ -142,9 +142,9 @@
           <h1>상상을 코드로,<br><span>작품으로 만나다.</span></h1>
           <p class="subtitle">동인고등학교 바이브코딩 작품 전시관<br>학생들의 아이디어와 도전이 담긴 디지털 작품을 만나보세요.</p>
           <div class="stats">
-            <div class="stat"><strong id="totalCount">30</strong><small>전체 전시 번호</small></div>
+            <div class="stat"><strong id="totalCount">40</strong><small>전체 전시 번호</small></div>
             <div class="stat"><strong id="registeredCount">0</strong><small>등록된 작품</small></div>
-            <div class="stat"><strong id="emptyCount">30</strong><small>미등록 번호</small></div>
+            <div class="stat"><strong id="emptyCount">40</strong><small>미등록 번호</small></div>
           </div>
         </div>
         <div class="hero-school-panel" aria-label="동인고등학교">
@@ -176,6 +176,7 @@
     const OWNER = 'jieun7371-pixel';
     const REPO = 'Dongin-High-School';
     const BRANCH = 'main';
+    const MAX_WORKS = 40; // 전시 칸 개수 (늘리고 싶으면 이 숫자만 바꾸세요)
     const SITE_BASE = 'https://jieun7371-pixel.github.io/Dongin-High-School/';
     const API_TREE = `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
 
@@ -184,7 +185,7 @@
     }[ch]));
 
     function makeEmptyItems() {
-      return Array.from({ length: 30 }, (_, i) => ({
+      return Array.from({ length: MAX_WORKS }, (_, i) => ({
         number: String(i + 1).padStart(2, '0'),
         creator: '',
         title: '',
@@ -257,7 +258,7 @@
           const number = match[1];
           const creator = match[2].trim();
           const numberValue = Number(number);
-          if (numberValue < 1 || numberValue > 30 || !creator) continue;
+          if (numberValue < 1 || numberValue > MAX_WORKS || !creator) continue;
 
           // 번호당 첫 번째로 찾은 HTML 작품 한 개를 표시합니다.
           if (seen.has(number)) continue;
