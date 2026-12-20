@@ -104,6 +104,26 @@
       box-shadow:0 0 28px rgba(56,189,248,.28);
     }
     .qr-img svg { display:block; width:100%; height:100%; }
+
+    .qr-img { border:0; cursor:zoom-in; transition:transform .2s ease, box-shadow .2s ease; }
+    .qr-img:hover { transform:scale(1.05); box-shadow:0 0 36px rgba(56,189,248,.45); }
+    .qr-hint { display:block; margin-top:8px; color:#71869d; font-size:.74rem; }
+    .qr-modal {
+      position:fixed; inset:0; z-index:100; display:none; align-items:center; justify-content:center;
+      flex-direction:column; gap:20px; padding:24px; background:rgba(3,10,20,.88); backdrop-filter:blur(6px);
+      cursor:zoom-out;
+    }
+    .qr-modal.open { display:flex; }
+    .qr-modal-img {
+      width:min(78vmin, 600px); height:min(78vmin, 600px); padding:clamp(16px, 3vmin, 32px);
+      background:#fff; border-radius:24px; box-shadow:0 0 70px rgba(56,189,248,.35); cursor:default;
+    }
+    .qr-modal-img svg { display:block; width:100%; height:100%; }
+    .qr-modal-caption { color:var(--text); font-size:clamp(1rem, 2.4vmin, 1.4rem); font-weight:700; text-align:center; word-break:keep-all; }
+    .qr-modal-close {
+      position:absolute; top:18px; right:22px; width:44px; height:44px; border-radius:50%;
+      border:1px solid var(--line); background:rgba(13,29,49,.9); color:var(--text); font-size:1.5rem; cursor:pointer;
+    }
     footer { border-top:1px solid var(--line); padding:22px 0 34px; color:#71869d; font-size:.78rem; text-align:center; }
     @media (max-width:1100px) {
       .grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -155,8 +175,8 @@
           <div class="hero-school">동인고등학교</div>
           <div class="school-rule"></div>
           <div class="qr-box">
-            <div class="qr-text"><strong>SCAN ME</strong><span>카메라로 스캔하면<br>작품 전시관에 바로 접속해요</span></div>
-            <a class="qr-img" href="https://jieun7371-pixel.github.io/Dongin-High-School/" aria-label="작품 전시관 QR 코드"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#06111f" d="M0 0.5h7m1 0h1m5 0h5m2 0h4m1 0h7m-33 1h1m5 0h1m3 0h3m3 0h2m1 0h2m3 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h5m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m1 0h2m3 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h1m2 0h1m3 0h4m1 0h2m2 0h1m-25 1h1m3 0h1m1 0h4m1 0h1m2 0h1m1 0h2m3 0h1m2 0h6m2 0h1m-33 1h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h4m1 0h1m2 0h3m1 0h1m3 0h3m-32 1h1m3 0h3m1 0h2m1 0h2m2 0h3m2 0h2m1 0h2m1 0h1m2 0h1m-30 1h1m2 0h3m1 0h2m2 0h2m1 0h4m3 0h1m1 0h3m5 0h2m-33 1h2m3 0h4m1 0h1m1 0h4m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-30 1h2m5 0h1m1 0h1m1 0h1m4 0h3m3 0h2m1 0h1m1 0h1m1 0h1m-30 1h3m2 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m1 0h5m3 0h2m-31 1h5m1 0h2m1 0h2m1 0h2m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m-29 1h2m1 0h2m1 0h1m3 0h1m1 0h4m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m-30 1h3m2 0h3m2 0h7m3 0h2m1 0h1m3 0h3m-32 1h3m1 0h1m1 0h3m1 0h1m2 0h4m1 0h1m3 0h6m1 0h1m1 0h1m-29 1h1m3 0h1m3 0h1m1 0h1m1 0h1m5 0h1m1 0h2m1 0h2m3 0h1m-30 1h2m1 0h4m4 0h1m2 0h1m2 0h4m1 0h3m1 0h2m1 0h1m-32 1h1m1 0h2m1 0h1m1 0h2m3 0h3m2 0h2m4 0h1m1 0h1m1 0h1m1 0h3m-27 1h2m2 0h3m2 0h2m2 0h1m1 0h1m2 0h1m2 0h2m1 0h1m1 0h1m-30 1h1m1 0h1m3 0h2m2 0h2m1 0h3m1 0h3m1 0h1m2 0h1m4 0h1m-32 1h2m1 0h2m1 0h4m1 0h2m1 0h1m1 0h2m3 0h1m1 0h6m3 0h1m-25 1h3m1 0h5m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m-32 1h7m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m-32 1h1m5 0h1m2 0h2m3 0h5m1 0h2m2 0h1m3 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m3 0h4m2 0h1m1 0h3m1 0h6m-30 1h1m1 0h3m1 0h1m2 0h1m3 0h1m2 0h1m6 0h2m1 0h4m-30 1h1m1 0h3m1 0h1m3 0h5m1 0h1m1 0h1m2 0h4m1 0h3m1 0h1m-31 1h1m5 0h1m2 0h1m3 0h2m2 0h2m2 0h1m1 0h1m1 0h2m-27 1h7m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m5 0h1"/></svg></a>
+            <div class="qr-text"><strong>SCAN ME</strong><span>카메라로 스캔하면<br>작품 전시관에 바로 접속해요</span><small class="qr-hint">QR을 누르면 크게 볼 수 있어요</small></div>
+            <button class="qr-img" id="qrOpen" type="button" aria-label="QR 코드 크게 보기"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#06111f" d="M0 0.5h7m1 0h1m5 0h5m2 0h4m1 0h7m-33 1h1m5 0h1m3 0h3m3 0h2m1 0h2m3 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h5m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m1 0h2m3 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h1m2 0h1m3 0h4m1 0h2m2 0h1m-25 1h1m3 0h1m1 0h4m1 0h1m2 0h1m1 0h2m3 0h1m2 0h6m2 0h1m-33 1h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h4m1 0h1m2 0h3m1 0h1m3 0h3m-32 1h1m3 0h3m1 0h2m1 0h2m2 0h3m2 0h2m1 0h2m1 0h1m2 0h1m-30 1h1m2 0h3m1 0h2m2 0h2m1 0h4m3 0h1m1 0h3m5 0h2m-33 1h2m3 0h4m1 0h1m1 0h4m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-30 1h2m5 0h1m1 0h1m1 0h1m4 0h3m3 0h2m1 0h1m1 0h1m1 0h1m-30 1h3m2 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m1 0h5m3 0h2m-31 1h5m1 0h2m1 0h2m1 0h2m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m-29 1h2m1 0h2m1 0h1m3 0h1m1 0h4m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m-30 1h3m2 0h3m2 0h7m3 0h2m1 0h1m3 0h3m-32 1h3m1 0h1m1 0h3m1 0h1m2 0h4m1 0h1m3 0h6m1 0h1m1 0h1m-29 1h1m3 0h1m3 0h1m1 0h1m1 0h1m5 0h1m1 0h2m1 0h2m3 0h1m-30 1h2m1 0h4m4 0h1m2 0h1m2 0h4m1 0h3m1 0h2m1 0h1m-32 1h1m1 0h2m1 0h1m1 0h2m3 0h3m2 0h2m4 0h1m1 0h1m1 0h1m1 0h3m-27 1h2m2 0h3m2 0h2m2 0h1m1 0h1m2 0h1m2 0h2m1 0h1m1 0h1m-30 1h1m1 0h1m3 0h2m2 0h2m1 0h3m1 0h3m1 0h1m2 0h1m4 0h1m-32 1h2m1 0h2m1 0h4m1 0h2m1 0h1m1 0h2m3 0h1m1 0h6m3 0h1m-25 1h3m1 0h5m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m-32 1h7m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m-32 1h1m5 0h1m2 0h2m3 0h5m1 0h2m2 0h1m3 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m3 0h4m2 0h1m1 0h3m1 0h6m-30 1h1m1 0h3m1 0h1m2 0h1m3 0h1m2 0h1m6 0h2m1 0h4m-30 1h1m1 0h3m1 0h1m3 0h5m1 0h1m1 0h1m2 0h4m1 0h3m1 0h1m-31 1h1m5 0h1m2 0h1m3 0h2m2 0h2m2 0h1m1 0h1m1 0h2m-27 1h7m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m5 0h1"/></svg></button>
           </div>
         </div>
       </div>
@@ -174,6 +194,11 @@
     </section>
   </main>
   <footer><div class="wrap">DONGIN HIGH SCHOOL · VIBE CODING EXHIBITION</div></footer>
+  <div class="qr-modal" id="qrModal" role="dialog" aria-modal="true" aria-label="QR 코드 확대">
+    <button class="qr-modal-close" id="qrClose" type="button" aria-label="닫기">×</button>
+    <div class="qr-modal-img" id="qrModalImg"></div>
+    <div class="qr-modal-caption">카메라로 스캔해 보세요</div>
+  </div>
   <script>
     const gallery = document.getElementById('gallery');
     const OWNER = 'jieun7371-pixel';
@@ -281,6 +306,21 @@
     }
 
     loadWorks();
+
+    // QR 확대 보기
+    (function () {
+      const openBtn = document.getElementById('qrOpen');
+      const modal = document.getElementById('qrModal');
+      const box = document.getElementById('qrModalImg');
+      if (!openBtn || !modal) return;
+      box.innerHTML = openBtn.innerHTML;
+      const open = () => { modal.classList.add('open'); };
+      const close = () => { modal.classList.remove('open'); };
+      openBtn.addEventListener('click', open);
+      modal.addEventListener('click', e => { if (e.target !== box && !box.contains(e.target)) close(); });
+      document.getElementById('qrClose').addEventListener('click', close);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    })();
   </script>
 </body>
 </html>
