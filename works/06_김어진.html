@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AEGIS ZERO: GEOMETRY ARCADE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background-color: #050505; font-family: 'Orbitron', sans-serif; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        .hud-container {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            padding: 1.5rem; display: flex; justify-content: center; gap: 2rem;
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%);
+            pointer-events: none; z-index: 20;
+        }
+        
+        .gauge-wrapper { width: 180px; }
+        /* 크로노 게이지 바 길이 확장 */
+        .gauge-wrapper-chrono { width: 280px; max-width: 45vw; }
+        .gauge-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 0.25rem; display: flex; justify-content: space-between; }
+        .gauge-bar-bg { width: 100%; height: 8px; background: #111; border: 1px solid #333; border-radius: 4px; overflow: hidden; }
+        .gauge-bar-fill { height: 100%; transition: width 0.1s linear; }
+        
+        .floating-text {
+            position: absolute; color: #fff; font-weight: 700; pointer-events: none;
+            text-shadow: 0 0 8px currentColor; transform: translate(-50%, -50%);
+            animation: floatUp 0.8s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; margin-top: 0; }
+            100% { opacity: 0; margin-top: -30px; }
+        }
+
+        #top-hud { position: absolute; top: 1.5rem; left: 1.5rem; pointer-events: none; z-index: 20; }
+        .score-text { font-size: 2rem; font-weight: 900; color: #0ff; text-shadow: 0 0 15px #0ff; }
+        
+        .overlay-screen {
+            position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px);
+        }
+        
+        /* 사이버펑크 슬로우 모션 필터 효과 (하드웨어 가속 및 연출 강화) */
+        .cyber-slow {
+            filter: contrast(2.0) saturate(3.0) hue-rotate(20deg) brightness(1.3) blur(1px) drop-shadow(6px 0px 0px rgba(255,0,50,0.6)) drop-shadow(-6px 0px 0px rgba(0,255,255,0.6));
+            animation: glitch-anim-extreme 0.08s infinite;
+            transform: translateZ(0); /* GPU 최적화 */
+        }
+        @keyframes glitch-anim-extreme {
+            0% { transform: translate3d(0, 0, 0) scale(1.02) skewX(0deg); }
+            20% { transform: translate3d(-5px, 3px, 0) scale(1.03) skewX(1deg); }
+            40% { transform: translate3d(-2px, -4px, 0) scale(1.01) skewX(-2deg); }
+            60% { transform: translate3d(6px, 2px, 0) scale(1.04) skewX(2deg); }
+            80% { transform: translate3d(2px, -3px, 0) scale(1.02) skewX(-1deg); }
+            100% { transform: translate3d(0, 0, 0) scale(1.02) skewX(0deg); }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD: Score & Lives -->
+    <div id="top-hud">
+        <div class="score-text" id="ui-score">0</div>
+        <div class="flex gap-2 mt-2" id="ui-lives">
+            <!-- Lives will be injected here -->
+        </div>
+    </div>
+
+    <!-- Bottom HUD: Skills -->
+    <div class="hud-container hidden" id="ui-layer">
+        <div class="gauge-wrapper gauge-wrapper-chrono">
+            <div class="gauge-label text-blue-400"><span>CHRONO [SPACE]</span><span id="ui-time-text">100% (∞)</span></div>
+            <div class="gauge-bar-bg"><div id="ui-time-bar" class="gauge-bar-fill bg-blue-500 shadow-[0_0_10px_#3b82f6]" style="width:100%;"></div></div>
+        </div>
+        <div class="gauge-wrapper">
+            <div class="gauge-label text-amber-400"><span>DASH [SHIFT]</span><span id="ui-dash-text">RDY</span></div>
+            <div class="gauge-bar-bg"><div id="ui-dash-bar" class="gauge-bar-fill bg-amber-400 shadow-[0_0_10px_#fbbf24]" style="width:100%;"></div></div>
+        </div>
+        <div class="gauge-wrapper">
+            <div class="gauge-label text-fuchsia-400"><span>EMP [E]</span><span id="ui-emp-text">0%</span></div>
+            <div class="gauge-bar-bg"><div id="ui-emp-bar" class="gauge-bar-fill bg-fuchsia-500" style="width:0%;"></div></div>
+        </div>
+    </div>
+
+    <!-- Floating Texts Container -->
+    <div id="floating-texts" class="absolute inset-0 pointer-events-none z-10"></div>
+
+    <!-- Main Menu -->
+    <div id="menu" class="overlay-screen">
+        <h1 class="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-widest mb-2" style="filter: drop-shadow(0 0 15px #0ff);">AEGIS ZERO</h1>
+        <h2 class="text-xl tracking-[0.4em] text-fuchsia-400 mb-10 font-bold">GEOMETRY ARCADE</h2>
+        
+        <div class="text-slate-300 text-sm tracking-widest mb-10 max-w-lg text-left space-y-4 bg-black/60 p-6 rounded-xl border border-slate-800">
+            <p class="flex items-center gap-3"><span class="w-3 h-3 bg-white rounded-full shadow-[0_0_10px_#fff]"></span> <strong>HITBOX:</strong> The tiny white core is your only weak point.</p>
+            <p class="flex items-center gap-3"><span class="w-3 h-3 bg-blue-500 shadow-[0_0_10px_#3b82f6]"></span> <strong>CHRONO (SPACE):</strong> Extreme 97% slow motion &amp; overclock. Infinite gauge (100% MAX).</p>
+            <p class="flex items-center gap-3"><span class="w-3 h-3 bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span> <strong>DASH (SHIFT):</strong> Brief invincibility dash.</p>
+            <p class="flex items-center gap-3"><span class="w-3 h-3 bg-fuchsia-500 shadow-[0_0_10px_#d946ef]"></span> <strong>EMP (E):</strong> Clear all enemy bullets when at 100%.</p>
+        </div>
+        
+        <button id="btn-start" class="px-10 py-4 border-2 border-cyan-400 text-cyan-400 font-bold tracking-[0.3em] hover:bg-cyan-400 hover:text-black transition-all shadow-[0_0_15px_#0ff]">INITIALIZE</button>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameover" class="overlay-screen hidden">
+        <h1 class="text-6xl md:text-7xl font-black text-rose-500 tracking-widest drop-shadow-[0_0_20px_#be123c] mb-6">SYSTEM OFFLINE</h1>
+        <div class="text-xl tracking-widest mb-10 text-slate-300">FINAL SCORE: <span id="final-score" class="text-cyan-400 font-bold text-3xl">0</span></div>
+        <button id="btn-restart" class="px-10 py-4 border-2 border-rose-500 text-rose-400 font-bold tracking-[0.3em] hover:bg-rose-500 hover:text-black transition-all shadow-[0_0_15px_#f43f5e]">REBOOT</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        let W, H;
+
+        function resize() {
+            W = canvas.width = window.innerWidth;
+            H = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- State & Inputs ---
+        const state = { 
+            active: false, score: 0, lives: 3, hitStop: 0, shake: 0, time: 0,
+            slowFactor: 1.0, wave: 1, difficulty: 1.0
+        };
+        const keys = { Shift: false, " ":false, e:false, w:false, a:false, s:false, d:false, ArrowUp:false, ArrowDown:false, ArrowLeft:false, ArrowRight:false };
+        const pointer = { active: false, x: W/2, y: H*0.8 };
+
+        // Collections
+        let pBullets = [], eBullets = [], enemies = [], particles = [];
+        let spawnTimer = 0;
+
+        // --- Audio Synthesizer ---
+        const audio = {
+            ctx: null,
+            init() { if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); if(this.ctx.state==='suspended') this.ctx.resume(); },
+            play(type, freq, dur, vol, slide) {
+                if(!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, t);
+                if(slide) osc.frequency.exponentialRampToValueAtTime(Math.max(10, freq+slide), t+dur);
+                gain.gain.setValueAtTime(vol, t); gain.gain.exponentialRampToValueAtTime(0.001, t+dur);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t+dur);
+            },
+            shoot() { this.play('square', 800, 0.05, 0.015, -200); },
+            hit() { this.play('triangle', 300, 0.1, 0.03, -150); },
+            explode() { this.play('sawtooth', 150, 0.3, 0.08, -100); },
+            damage() { this.play('square', 100, 0.5, 0.15, -50); },
+            dash() { this.play('sine', 600, 0.2, 0.05, 400); },
+            emp() { this.play('sawtooth', 400, 0.8, 0.15, -300); }
+        };
+
+        // --- Input Handling ---
+        window.addEventListener('keydown', e => { 
+            if(keys.hasOwnProperty(e.key)) { keys[e.key] = true; if(e.key===' ') e.preventDefault(); }
+            if(e.key.toLowerCase() === 'e') player.triggerEMP();
+        });
+        window.addEventListener('keyup', e => { if(keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+        
+        function handlePointer(e) {
+            if(!state.active) return;
+            pointer.active = true;
+            pointer.x = e.clientX || (e.touches && e.touches[0].clientX);
+            pointer.y = e.clientY || (e.touches && e.touches[0].clientY);
+            if (e.type.includes('touch')) pointer.y -= 60; // Offset for finger visibility
+        }
+        canvas.addEventListener('mousedown', handlePointer);
+        canvas.addEventListener('mousemove', e => { if(pointer.active) handlePointer(e); });
+        canvas.addEventListener('mouseup', () => pointer.active = false);
+        canvas.addEventListener('touchstart', handlePointer, {passive: false});
+        canvas.addEventListener('touchmove', e => { e.preventDefault(); handlePointer(e); }, {passive: false});
+        canvas.addEventListener('touchend', () => pointer.active = false);
+
+        // --- UI Floating Text ---
+        function spawnFloatingText(x, y, text, color) {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.color = color;
+            el.innerText = text;
+            document.getElementById('floating-texts').appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        // --- Geometry Drawing Helper ---
+        function drawNeonPolygon(ctx, x, y, sides, radius, angle, color, isSolid=false) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+                const a = (Math.PI * 2 * i) / sides;
+                const px = Math.cos(a) * radius;
+                const py = Math.sin(a) * radius;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            
+            if (isSolid) {
+                ctx.fillStyle = color;
+                ctx.shadowColor = color; ctx.shadowBlur = 10;
+                ctx.fill();
+            } else {
+                ctx.strokeStyle = color; ctx.lineWidth = 2;
+                ctx.shadowColor = color; ctx.shadowBlur = 12;
+                ctx.stroke();
+                // inner bright line
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.shadowBlur = 0;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // --- Player ---
+        const player = {
+            x: W/2, y: H*0.8, hitbox: 2.5, fireCd: 0, invuln: 0,
+            timeGauge: 100, empGauge: 0, dashCd: 0, dashTime: 0,
+
+            update(dt) {
+                if (this.invuln > 0) this.invuln -= dt;
+                
+                // Chrono-Shift (Cyberpunk Glitch Mode) - 게이지 항상 100% 고정 (무제한) 및 슬로우 강도 97%로 극대화
+                this.timeGauge = 100;
+                if (keys[" "]) {
+                    state.slowFactor = 0.03; // 거의 정지 수준의 극단적 슬로우 모션
+                    canvas.classList.add('cyber-slow');
+                } else {
+                    state.slowFactor = 1.0;
+                    canvas.classList.remove('cyber-slow');
+                }
+
+                // Dash
+                if (this.dashCd > 0) this.dashCd -= dt;
+                if (this.dashTime > 0) {
+                    this.dashTime -= dt;
+                    spawnParticles(this.x, this.y, '#0ff', 1, 0, 50, 0.2); // Trail
+                }
+                if (keys.Shift && this.dashCd <= 0) {
+                    this.dashTime = 0.18; this.dashCd = 1.5;
+                    this.invuln = Math.max(this.invuln, 0.3);
+                    audio.dash();
+                }
+
+                const baseSpeed = 500;
+                const speed = this.dashTime > 0 ? baseSpeed * 2.5 : baseSpeed;
+                let dx = 0, dy = 0;
+
+                if (keys.a || keys.ArrowLeft) dx -= 1;
+                if (keys.d || keys.ArrowRight) dx += 1;
+                if (keys.w || keys.ArrowUp) dy -= 1;
+                if (keys.s || keys.ArrowDown) dy += 1;
+
+                if (dx !== 0 || dy !== 0) {
+                    const len = Math.hypot(dx, dy);
+                    this.x += (dx/len) * speed * dt; this.y += (dy/len) * speed * dt;
+                    pointer.x = this.x; pointer.y = this.y;
+                } else if (pointer.active) {
+                    this.x += (pointer.x - this.x) * 15 * dt;
+                    this.y += (pointer.y - this.y) * 15 * dt;
+                }
+
+                this.x = Math.max(15, Math.min(W-15, this.x));
+                this.y = Math.max(15, Math.min(H-15, this.y));
+
+                // Auto Fire (New Attack Motion: Plasma Spread & Muzzle Flash)
+                this.fireCd -= dt;
+                if (this.fireCd <= 0) {
+                    audio.shoot();
+                    const isOverclocked = state.slowFactor < 1.0;
+                    this.fireCd = isOverclocked ? 0.05 : 0.1; // 슬로우 시 연사 속도 2배 오버클럭
+                    const vy = -2200;
+                    
+                    if (isOverclocked) {
+                        // 오버클럭 5-way 글리치 플라즈마 (Green/Yellow)
+                        pBullets.push({x: this.x, y: this.y - 18, vx: 0, vy, color: '#0f0', size: 6, isMain: true});
+                        pBullets.push({x: this.x - 10, y: this.y - 12, vx: -150, vy: vy*0.9, color: '#ff0', size: 4, isMain: false});
+                        pBullets.push({x: this.x + 10, y: this.y - 12, vx: 150, vy: vy*0.9, color: '#ff0', size: 4, isMain: false});
+                        pBullets.push({x: this.x - 20, y: this.y - 6, vx: -300, vy: vy*0.8, color: '#0f0', size: 4, isMain: false});
+                        pBullets.push({x: this.x + 20, y: this.y - 6, vx: 300, vy: vy*0.8, color: '#0f0', size: 4, isMain: false});
+                        spawnParticles(this.x, this.y - 15, '#0f0', 4, 50, 250, 0.2);
+                    } else {
+                        // 기본 3-way 중앙 메인 빔 (Cyan)
+                        pBullets.push({x: this.x, y: this.y - 18, vx: 0, vy, color: '#0ff', size: 5, isMain: true});
+                        // 양옆 보조 플라즈마 (Magenta)
+                        pBullets.push({x: this.x - 12, y: this.y - 8, vx: -120, vy: vy * 0.85, color: '#f0f', size: 3.5, isMain: false});
+                        pBullets.push({x: this.x + 12, y: this.y - 8, vx: 120, vy: vy * 0.85, color: '#f0f', size: 3.5, isMain: false});
+                        spawnParticles(this.x, this.y - 15, '#fff', 3, 50, 200, 0.15);
+                    }
+                }
+            },
+            triggerEMP() {
+                if (this.empGauge >= 100 && state.active) {
+                    this.empGauge = 0;
+                    state.shake = 25; state.hitStop = 0.5;
+                    audio.emp();
+                    
+                    state.score += eBullets.length * 15;
+                    if(eBullets.length > 0) spawnFloatingText(this.x, this.y-40, `EMP CLEARED!`, '#d946ef');
+                    
+                    eBullets.forEach(b => spawnParticles(b.x, b.y, b.color, 2, 150, 150));
+                    eBullets.length = 0;
+                    
+                    enemies.forEach(e => {
+                        if (e.spawning <= 0) {
+                            e.hp -= 50; 
+                            // killEnemy 호출 생략: hp가 0 이하가 되면 update 루프가 자동으로 깔끔하게 처리합니다.
+                        }
+                    });
+                }
+            },
+            draw(ctx) {
+                if (this.invuln > 0 && Math.floor(state.time * 20) % 2 === 0) return;
+                
+                ctx.save();
+                
+                // 시각적 사격 반동 (Visual Recoil)
+                const recoil = Math.max(0, this.fireCd * 50);
+                ctx.translate(this.x, this.y + recoil);
+                
+                const col = this.dashTime > 0 ? '#fbbf24' : '#0ff';
+                const accentCol = this.dashTime > 0 ? '#fff' : '#f0f';
+                
+                // Engine Flame (Animated)
+                ctx.shadowColor = col; ctx.shadowBlur = 15;
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                const flameLen = 10 + Math.random() * 8 + (this.dashTime > 0 ? 15 : 0);
+                ctx.moveTo(-6, 12); ctx.lineTo(0, 12 + flameLen); ctx.lineTo(6, 12);
+                ctx.fill();
+
+                // Cyber-Stealth Wings (외곽 프레임)
+                ctx.strokeStyle = accentCol; ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, -22);   // 기수
+                ctx.lineTo(24, 16);   // 우측 날개 끝
+                ctx.lineTo(8, 10);    // 우측 내부
+                ctx.lineTo(0, 15);    // 꼬리 중앙
+                ctx.lineTo(-8, 10);   // 좌측 내부
+                ctx.lineTo(-24, 16);  // 좌측 날개 끝
+                ctx.closePath();
+                ctx.stroke();
+
+                // Inner Hull Core (내부 장갑)
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                ctx.fill();
+                ctx.strokeStyle = col; ctx.lineWidth = 2;
+                ctx.shadowColor = col; ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(0, -15); ctx.lineTo(10, 8); ctx.lineTo(0, 12); ctx.lineTo(-10, 8);
+                ctx.closePath();
+                ctx.stroke();
+                
+                // Connection Lines (프레임 디테일)
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.moveTo(0, -22); ctx.lineTo(0, -15);
+                ctx.moveTo(-24, 16); ctx.lineTo(-10, 8);
+                ctx.moveTo(24, 16); ctx.lineTo(10, 8);
+                ctx.stroke();
+
+                // Hitbox Core (Bright White + Pulsing if EMP is ready)
+                ctx.fillStyle = '#fff';
+                ctx.shadowColor = '#fff'; ctx.shadowBlur = 15;
+                const corePulse = this.empGauge >= 100 ? Math.sin(state.time * 15) * 1.5 : 0;
+                ctx.beginPath(); ctx.arc(0, 0, this.hitbox + corePulse, 0, Math.PI*2); ctx.fill();
+                
+                ctx.restore();
+            }
+        };
+
+        // --- Fast Array Removal ---
+        function removeAt(arr, index) { arr[index] = arr[arr.length - 1]; arr.pop(); }
+
+        // --- Math Patterns (Geometry Wars style) ---
+        function spawnRingPattern(x, y, count, speed, color, r = 4) {
+            for(let i=0; i<count; i++) {
+                const a = (Math.PI*2 / count) * i;
+                eBullets.push({x, y, vx: Math.cos(a)*speed, vy: Math.sin(a)*speed, r, color});
+            }
+        }
+        function spawnSpiralPattern(x, y, count, speed, color, baseAngle, r = 4) {
+            for(let i=0; i<count; i++) {
+                const a = baseAngle + (Math.PI*2 / count) * i;
+                eBullets.push({x, y, vx: Math.cos(a)*speed, vy: Math.sin(a)*speed, r, color});
+            }
+        }
+        function spawnAimedPattern(x, y, speed, color, count, spread) {
+            const base = Math.atan2(player.y - y, player.x - x);
+            for(let i=0; i<count; i++) {
+                const a = count === 1 ? base : base - spread/2 + (spread/(count-1))*i;
+                eBullets.push({x, y, vx: Math.cos(a)*speed, vy: Math.sin(a)*speed, r: 4, color});
+            }
+        }
+
+        // --- Enemies ---
+        function spawnEnemy(type) {
+            const x = Math.random()*(W-100)+50;
+            const y = -40; // 무조건 화면 상단에서 등장
+            let e = { type, x, y, vx: 0, vy: 0, hp: 10, spawning: 1.0, angle: 0, fireCd: 0 };
+            
+            if (type === 'diamond') { // Pink Diamond: Chases slowly, shoots aimed
+                e.hp = 20; e.color = '#f0f'; e.sides = 4; e.radius = 16;
+                e.vx = (W/2 - x) * 0.1; e.vy = (H/2 - y) * 0.1;
+            } else if (type === 'hexagon') { // Orange Hexagon: Stops and fires rings
+                e.hp = 35; e.color = '#fa0'; e.sides = 6; e.radius = 20;
+                e.vx = (W/2 - x) * 0.05; e.vy = (H*0.3 - y) * 0.5; // moves to top third
+            } else if (type === 'spinner') { // Red Triangle: Fast, shoots spirals
+                e.hp = 15; e.color = '#f00'; e.sides = 3; e.radius = 14;
+                e.vx = (Math.random()-0.5)*400; e.vy = 200 + Math.random()*150; // 속도 대폭 상향
+            }
+            enemies.push(e);
+        }
+
+        function killEnemy(e, i) {
+            const pts = e.type === 'hexagon' ? 300 : (e.type === 'diamond' ? 100 : 150);
+            state.score += pts;
+            player.empGauge = Math.min(100, player.empGauge + (pts/50));
+            audio.explode();
+            spawnParticles(e.x, e.y, e.color, 15, 50, 300, 0.4);
+            spawnFloatingText(e.x, e.y, pts, e.color);
+            if(i !== undefined) removeAt(enemies, i);
+        }
+
+        // --- Main Update ---
+        function update(dt) {
+            state.time += dt;
+
+            if (!state.active) return;
+            if (state.hitStop > 0) { state.hitStop -= dt; return; }
+            if (state.shake > 0) state.shake -= dt * 60;
+
+            player.update(dt);
+            
+            const sdt = dt * state.slowFactor; // Chrono-Shifted delta time
+
+            // Enemy Spawning Strategy (난이도 폭증)
+            state.difficulty += dt * 0.06; // 난이도 상승 속도 3배 증가
+            spawnTimer -= sdt;
+            if (spawnTimer <= 0) {
+                const r = Math.random();
+                if (r < 0.4) spawnEnemy('diamond');
+                else if (r < 0.7) spawnEnemy('spinner');
+                else spawnEnemy('hexagon');
+                spawnTimer = Math.max(0.15, 1.2 - state.difficulty * 0.2); // 스폰 주기 극단적 단축
+            }
+
+            // Enemies
+            for(let i=enemies.length-1; i>=0; i--) {
+                const e = enemies[i];
+                e.angle += sdt * (e.type==='spinner'?5:1);
+                
+                if (e.spawning > 0) {
+                    e.spawning -= sdt * 1.5;
+                    // Move to stage slowly while spawning
+                    e.x += e.vx * sdt; e.y += e.vy * sdt;
+                    continue; // Skip logic & collisions while spawning
+                }
+
+                // Movement Logic & Hardcore Patterns
+                if (e.type === 'diamond') {
+                    const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                    e.x += Math.cos(angle) * 80 * sdt;
+                    e.y += Math.sin(angle) * 80 * sdt;
+                    
+                    e.fireCd -= sdt;
+                    if(e.fireCd <= 0) {
+                        // 1발에서 3발 스프레드 샷으로 강화, 탄속 증가
+                        spawnAimedPattern(e.x, e.y, 280 + state.difficulty * 10, '#f0f', 3, Math.PI/5);
+                        e.fireCd = Math.max(0.5, 1.2 - state.difficulty * 0.1);
+                    }
+                } 
+                else if (e.type === 'hexagon') {
+                    // Slow down to a halt near target
+                    e.vx *= (1 - 2*sdt); e.vy *= (1 - 2*sdt);
+                    e.x += e.vx * sdt; e.y += e.vy * sdt;
+                    
+                    e.fireCd -= sdt;
+                    if(e.fireCd <= 0) {
+                        // 기본 16발로 증가 및 난이도 비례 링 밀도 증가
+                        const ringCount = 16 + Math.floor(state.difficulty * 1.5);
+                        spawnRingPattern(e.x, e.y, ringCount, 200 + state.difficulty * 5, '#fa0');
+                        e.fireCd = Math.max(0.8, 1.8 - state.difficulty * 0.15);
+                    }
+                }
+                else if (e.type === 'spinner') {
+                    e.x += e.vx * sdt; e.y += e.vy * sdt;
+                    if(e.x < 20 || e.x > W-20) e.vx *= -1;
+                    
+                    e.fireCd -= sdt;
+                    if(e.fireCd <= 0) {
+                        // 3갈래에서 4갈래 나선으로 강화, 발사 속도 증가
+                        spawnSpiralPattern(e.x, e.y, 4, 250 + state.difficulty * 5, '#f00', e.angle);
+                        e.fireCd = Math.max(0.15, 0.4 - state.difficulty * 0.05);
+                    }
+                }
+
+                // Player Bullets vs Enemy
+                let hit = false;
+                for(let j=pBullets.length-1; j>=0; j--) {
+                    const b = pBullets[j];
+                    if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + 8) {
+                        e.hp -= 10; hit = true;
+                        spawnParticles(b.x, b.y, e.color, 3, 50, 150, 0.2);
+                        removeAt(pBullets, j);
+                        player.empGauge = Math.min(100, player.empGauge + 0.5);
+                        if (e.hp <= 0) break;
+                    }
+                }
+
+                // Player Crash vs Enemy
+                if (player.invuln <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < e.radius + player.hitbox) {
+                    damagePlayer();
+                    e.hp = 0; hit = true;
+                }
+
+                if (e.hp <= 0) {
+                    killEnemy(e, i);
+                } else if (e.type === 'spinner' && (e.y > H + 100 || e.y < -200)) {
+                    removeAt(enemies, i);
+                }
+            }
+
+            // Enemy Bullets
+            for(let i=eBullets.length-1; i>=0; i--) {
+                const b = eBullets[i];
+                if (!b || b.dead) {
+                    removeAt(eBullets, i);
+                    continue;
+                }
+
+                b.x += b.vx * sdt; b.y += b.vy * sdt;
+                
+                const dist = Math.hypot(b.x - player.x, b.y - player.y);
+                
+                if (player.invuln <= 0 && dist < b.r + player.hitbox) {
+                    damagePlayer();
+                    b.dead = true;
+                    removeAt(eBullets, i);
+                    continue;
+                }
+                
+                if (b.x < -30 || b.x > W+30 || b.y < -30 || b.y > H+30) removeAt(eBullets, i);
+            }
+
+            // Player Bullets (Not Slowed)
+            for(let i=pBullets.length-1; i>=0; i--) {
+                pBullets[i].x += pBullets[i].vx * dt;
+                pBullets[i].y += pBullets[i].vy * dt;
+                if(pBullets[i].y < -20 || pBullets[i].x < -20 || pBullets[i].x > W+20) removeAt(pBullets, i);
+            }
+
+            // Particles (Slowed)
+            for(let i=particles.length-1; i>=0; i--) {
+                const p = particles[i];
+                p.x += p.vx * sdt; p.y += p.vy * sdt; p.life -= sdt;
+                // Add slight friction
+                p.vx *= (1 - 2*sdt); p.vy *= (1 - 2*sdt);
+                if(p.life <= 0) removeAt(particles, i);
+            }
+
+            updateHUD();
+        }
+
+        function damagePlayer() {
+            state.lives--;
+            audio.damage();
+            state.hitStop = 0.3; state.shake = 40;
+            player.invuln = 2.0; 
+            spawnParticles(player.x, player.y, '#fff', 30, 100, 400, 0.6);
+            
+            // Bomb effect clearing local bullets - 배열을 직접 자르지 않고 dead 플래그를 씌워 안전하게 삭제합니다.
+            for(let i=0; i<eBullets.length; i++) {
+                if(eBullets[i] && Math.hypot(eBullets[i].x - player.x, eBullets[i].y - player.y) < 300) {
+                    spawnParticles(eBullets[i].x, eBullets[i].y, eBullets[i].color, 1, 10, 50, 0.2);
+                    eBullets[i].dead = true;
+                }
+            }
+
+            if (state.lives < 0) {
+                state.active = false;
+                document.getElementById('final-score').innerText = state.score.toLocaleString();
+                document.getElementById('gameover').classList.remove('hidden');
+                document.getElementById('ui-layer').classList.add('hidden');
+                document.getElementById('top-hud').classList.add('hidden');
+            }
+        }
+
+        // EMP 호출 등 life 생략 시 NaN 파티클 누수를 막기 위해 기본값(0.3초)을 지정합니다.
+        function spawnParticles(x, y, color, count, minSpeed, maxSpeed, life = 0.3) {
+            // 무제한 슬로우 모션 중 파티클 과적(프레임 드랍) 방지
+            if (particles.length > 500) return;
+            for(let i=0; i<count; i++) {
+                const a = Math.random() * Math.PI*2;
+                const v = minSpeed + Math.random() * (maxSpeed - minSpeed);
+                particles.push({x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, color, life: life * (0.5+Math.random()*0.5), maxLife: life});
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('ui-score').innerText = state.score.toLocaleString();
+            
+            const livesDiv = document.getElementById('ui-lives');
+            livesDiv.innerHTML = '';
+            for(let i=0; i<state.lives; i++) {
+                livesDiv.innerHTML += `<div class="w-4 h-4 bg-cyan-400 border border-cyan-200" style="clip-path: polygon(50% 0%, 100% 100%, 0% 100%);"></div>`;
+            }
+
+            const tPct = player.timeGauge;
+            const timeBar = document.getElementById('ui-time-bar');
+            timeBar.style.width = `${tPct}%`;
+            timeBar.className = `gauge-bar-fill ${keys[" "] ? 'bg-cyan-400 shadow-[0_0_14px_#22d3ee]' : 'bg-blue-500 shadow-[0_0_10px_#3b82f6]'}`;
+            document.getElementById('ui-time-text').innerText = keys[" "] ? 'ACTIVE · 100% (∞)' : `${Math.floor(tPct)}% (∞)`;
+
+            // 누락되었던 EMP 게이지 퍼센트 변수 복구
+            const ePct = player.empGauge;
+            const empBar = document.getElementById('ui-emp-bar');
+            empBar.style.width = `${ePct}%`;
+            empBar.className = `gauge-bar-fill ${ePct >= 100 ? 'bg-fuchsia-400 shadow-[0_0_12px_#d946ef]' : 'bg-fuchsia-800'}`;
+            document.getElementById('ui-emp-text').innerText = ePct >= 100 ? 'READY' : `${Math.floor(ePct)}%`;
+
+            const dPct = Math.max(0, 1 - (player.dashCd / 1.5)) * 100;
+            const dashBar = document.getElementById('ui-dash-bar');
+            dashBar.style.width = `${dPct}%`;
+            dashBar.className = `gauge-bar-fill ${dPct >= 100 ? 'bg-amber-400 shadow-[0_0_10px_#fbbf24]' : 'bg-amber-800'}`;
+            document.getElementById('ui-dash-text').innerText = dPct >= 100 ? 'RDY' : 'CD';
+        }
+
+        // --- Render Engine ---
+        function drawGrid(ctx) {
+            ctx.strokeStyle = 'rgba(0, 100, 255, 0.15)';
+            ctx.lineWidth = 1;
+            const gridSize = 60;
+            const offsetX = (player.x * -0.05) % gridSize;
+            const offsetY = ((player.y * -0.05) + (state.time * 20)) % gridSize;
+            
+            ctx.beginPath();
+            for(let x = offsetX; x < W; x += gridSize) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+            for(let y = offsetY; y < H; y += gridSize) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+            ctx.stroke();
+        }
+
+        function draw(ctx) {
+            // Dark Background & Motion Blur effect via globalAlpha
+            ctx.globalCompositeOperation = 'source-over';
+            
+            // 모션 블러 강화: 슬로우 모션 시 투명도를 대폭 낮춰(0.12) 강렬한 잔상을 남깁니다.
+            const blurAlpha = state.slowFactor < 1 ? 0.12 : 0.6;
+            ctx.fillStyle = `rgba(5, 5, 5, ${blurAlpha})`; 
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            if (state.shake > 0) ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+
+            // 사이버펑크 슬로우 모션 중 글리치 노이즈 렌더링 (하드코어 글리치)
+            if (state.slowFactor < 1) {
+                ctx.fillStyle = `rgba(0, 255, 150, 0.15)`;
+                ctx.fillRect(0, Math.random() * H, W, Math.random() * 40 + 10);
+                ctx.fillStyle = `rgba(255, 0, 150, 0.15)`;
+                ctx.fillRect(0, Math.random() * H, W, Math.random() * 40 + 10);
+                if (Math.random() < 0.4) {
+                    ctx.fillStyle = `rgba(255, 255, 0, 0.12)`;
+                    ctx.fillRect(Math.random() * W, 0, Math.random() * 60 + 10, H);
+                }
+            }
+
+            drawGrid(ctx);
+
+            ctx.globalCompositeOperation = 'lighter'; // Core neon blending
+
+            // Particles
+            particles.forEach(p => {
+                ctx.fillStyle = p.color; ctx.globalAlpha = p.life / p.maxLife;
+                ctx.fillRect(p.x-1.5, p.y-1.5, 3, 3);
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Player Bullets (플라즈마 에너지 빔 렌더링)
+            pBullets.forEach(b => {
+                ctx.fillStyle = b.color;
+                ctx.shadowColor = b.color;
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                if (b.isMain) {
+                    ctx.ellipse(b.x, b.y, b.size, b.size * 3, 0, 0, Math.PI*2);
+                } else {
+                    ctx.arc(b.x, b.y, b.size, 0, Math.PI*2);
+                }
+                ctx.fill();
+                
+                // 에너지 빔 중앙 코어 (화이트)
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                if (b.isMain) {
+                    ctx.ellipse(b.x, b.y, b.size*0.4, b.size * 1.5, 0, 0, Math.PI*2);
+                } else {
+                    ctx.arc(b.x, b.y, b.size*0.5, 0, Math.PI*2);
+                }
+                ctx.fill();
+            });
+            ctx.shadowBlur = 0;
+
+            // Enemies
+            enemies.forEach(e => {
+                ctx.globalAlpha = e.spawning > 0 ? (1 - e.spawning) : 1.0;
+                const scale = e.spawning > 0 ? (1.5 - 0.5 * (1 - e.spawning)) : 1.0;
+                
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.scale(scale, scale);
+                ctx.rotate(e.angle);
+                
+                ctx.beginPath();
+                for (let i = 0; i < e.sides; i++) {
+                    const a = (Math.PI * 2 * i) / e.sides;
+                    const px = Math.cos(a) * e.radius; const py = Math.sin(a) * e.radius;
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                
+                ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+                ctx.shadowColor = e.color; ctx.shadowBlur = 15;
+                ctx.stroke();
+                
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.shadowBlur = 0;
+                ctx.stroke();
+                
+                ctx.restore();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Enemy Bullets (Clean circles)
+            eBullets.forEach(b => {
+                // Outer glow
+                ctx.fillStyle = b.color;
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI*2); ctx.fill();
+                // Inner bright core
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 1, 0, Math.PI*2); ctx.fill();
+            });
+
+            // Player
+            ctx.globalCompositeOperation = 'source-over';
+            if (state.active) player.draw(ctx);
+
+            ctx.restore();
+        }
+
+        // --- Game Loop ---
+        let lastTime = performance.now();
+        function loop(timestamp) {
+            const dt = Math.min((timestamp - lastTime)/1000, 0.05); 
+            lastTime = timestamp;
+            update(dt); draw(ctx);
+            requestAnimationFrame(loop);
+        }
+
+        document.getElementById('btn-start').addEventListener('click', () => {
+            audio.init();
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('ui-layer').classList.remove('hidden');
+            document.getElementById('top-hud').classList.remove('hidden');
+            resetGame();
+        });
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            document.getElementById('gameover').classList.add('hidden');
+            document.getElementById('ui-layer').classList.remove('hidden');
+            document.getElementById('top-hud').classList.remove('hidden');
+            resetGame();
+        });
+
+        function resetGame() {
+            Object.assign(state, { active: true, score: 0, lives: 3, hitStop: 0, shake: 0, time: 0, slowFactor: 1.0, difficulty: 1.0 });
+            Object.assign(player, { x: W/2, y: H*0.8, invuln: 2.0, timeGauge: 100, empGauge: 0, dashCd: 0, dashTime: 0 });
+            canvas.classList.remove('cyber-slow');
+            pBullets.length = 0; eBullets.length = 0; enemies.length = 0; particles.length = 0;
+            spawnTimer = 1;
+            document.getElementById('floating-texts').innerHTML = '';
+        }
+
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>

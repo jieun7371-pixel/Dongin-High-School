@@ -1,0 +1,2494 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>카트 드리프트 레이싱 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js (사운드 이펙트) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;600;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Noto Sans KR', sans-serif;
+            color: #f8fafc;
+        }
+        .font-racing {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+        }
+        .font-title {
+            font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 0;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.8);
+        }
+        /* 게임 스타일 버튼 */
+        .game-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        }
+        .game-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+        .game-btn:active {
+            transform: translateY(2px) scale(0.98);
+        }
+        /* 부스터 화면 테두리 효과 */
+        .boost-vignette {
+            pointer-events: none;
+            box-shadow: inset 0 0 80px rgba(56, 189, 248, 0.75);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .boost-vignette.active {
+            opacity: 1;
+        }
+        /* 카운트다운 애니메이션 */
+        @keyframes popScale {
+            0% { transform: scale(2.2); opacity: 0; }
+            40% { transform: scale(0.95); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popScale 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        /* 토스트 알림 */
+        #toast-container {
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D 렌더링 캔버스 -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 부스터 사용 시 화면 외곽 빛 효과 -->
+    <div id="boost-overlay" class="boost-vignette fixed inset-0 z-10"></div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
+
+    <!-- ==================== 1. 로그인 / 회원가입 화면 ==================== -->
+    <div id="auth-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-md bg-slate-900/95 border border-sky-400/30 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-sky-500/30 mb-3 text-3xl">
+                    🏎️
+                </div>
+                <h1 class="font-title text-3xl sm:text-4xl tracking-wider bg-gradient-to-r from-sky-300 via-yellow-300 to-orange-400 bg-clip-text text-transparent">
+                    카트 드리프트 3D
+                </h1>
+                <p class="text-slate-400 text-xs sm:text-sm mt-1">드리프트 · 부스터 · 5종 서킷 레이싱</p>
+            </div>
+
+            <!-- 탭 전환 -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-800/90 rounded-2xl mb-5">
+                <button id="tab-login" class="py-2.5 rounded-xl font-bold text-sm transition bg-sky-500 text-white shadow">
+                    로그인
+                </button>
+                <button id="tab-signup" class="py-2.5 rounded-xl font-bold text-sm transition text-slate-400 hover:text-white">
+                    회원가입
+                </button>
+            </div>
+
+            <!-- 입력 폼 -->
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">레이서 아이디</label>
+                    <input id="auth-id" type="text" maxlength="14" autocomplete="username" placeholder="아이디를 입력하세요 (2~14자)"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">비밀번호</label>
+                    <input id="auth-pw" type="password" maxlength="20" autocomplete="current-password" placeholder="비밀번호를 입력하세요 (4자 이상)"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 text-sm">
+                </div>
+                <div id="signup-bonus-info" class="hidden text-xs text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3.5 py-2.5">
+                    🎁 신규 회원가입 시 <b>환영 보너스 500G</b>가 지급됩니다!
+                </div>
+                <button id="auth-submit-btn" type="submit"
+                    class="game-btn w-full py-3.5 rounded-2xl font-bold text-base bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/30 border border-white/20">
+                    로그인하여 시작하기
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 2. 게임 홈 화면 ==================== -->
+    <div id="home-screen" class="hidden fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 pointer-events-none">
+        <!-- 상단 바: 유저 정보, 골드, 설정 -->
+        <div class="flex items-center justify-between gap-2 pointer-events-auto">
+            <!-- 좌측: 프로필 & 골드 -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <div class="flex items-center gap-2.5 bg-slate-900/85 backdrop-blur-md border border-white/20 rounded-2xl px-3.5 py-2 shadow-lg">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-lg shadow">
+                        🏁
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-sky-300 font-bold tracking-wider uppercase">RACER</div>
+                        <div id="home-username" class="font-bold text-sm sm:text-base text-white leading-tight">플레이어</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 bg-slate-900/85 backdrop-blur-md border border-amber-400/40 rounded-2xl px-4 py-2.5 shadow-lg">
+                    <span class="text-lg">🪙</span>
+                    <span id="home-gold" class="font-racing font-bold text-amber-300 text-sm sm:text-base">500 G</span>
+                </div>
+            </div>
+
+            <!-- 우측: 설정 & 로그아웃 -->
+            <div class="flex items-center gap-2">
+                <button id="btn-open-settings" class="game-btn flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md border border-white/20 hover:border-sky-400/60 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-slate-100 shadow-lg">
+                    <span>⚙️</span>
+                    <span class="hidden sm:inline">설정</span>
+                </button>
+                <button id="btn-logout" class="game-btn flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md border border-rose-400/30 hover:border-rose-400 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-rose-300 shadow-lg">
+                    <span>🚪</span>
+                    <span class="hidden sm:inline">로그아웃</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 중앙 메인 영역 -->
+        <div class="flex-1 flex flex-col lg:flex-row items-stretch justify-between gap-4 my-3 overflow-hidden">
+            <!-- 좌측: 맵 선택 & 게임 모드 패널 -->
+            <div class="w-full lg:w-96 flex flex-col gap-3 pointer-events-auto overflow-y-auto max-h-full pr-1">
+                <!-- 게임 모드 선택 -->
+                <div class="bg-slate-900/85 backdrop-blur-md border border-white/15 rounded-3xl p-4 shadow-xl">
+                    <div class="text-xs font-bold text-sky-300 mb-2 flex items-center justify-between">
+                        <span>🎮 게임 모드 선택</span>
+                        <span id="mode-desc-badge" class="text-[11px] text-slate-300 font-normal">AI와 3바퀴 선착순 대결</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="mode-race-btn" class="game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-gradient-to-r from-sky-500 to-blue-600 text-white border-sky-300/50 shadow-md">
+                            🏁 3랩 스피드전
+                        </button>
+                        <button id="mode-time-btn" class="game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-slate-800/90 text-slate-300 border-slate-700 hover:text-white">
+                            ⏱️ 타임어택
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5종 맵 선택 -->
+                <div class="bg-slate-900/85 backdrop-blur-md border border-white/15 rounded-3xl p-4 shadow-xl flex-1 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-bold text-sky-300">🗺️ 서킷 맵 선택 (5종)</span>
+                        <span class="text-[11px] text-slate-400">난이도 높을수록 보상 UP</span>
+                    </div>
+                    <div id="map-list" class="space-y-2 overflow-y-auto pr-1 flex-1">
+                        <!-- JS로 5개 맵 카드 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중앙 하단: 현재 장착 정보 & 레이스 시작 버튼 -->
+            <div class="flex-1 flex flex-col items-center justify-end pb-1 pointer-events-none">
+                <div class="pointer-events-auto flex flex-col items-center gap-2.5 w-full max-w-xs">
+                    <div class="bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-2 text-center shadow-lg">
+                        <div class="text-[11px] text-slate-400">현재 장착 카트</div>
+                        <div class="text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 mt-0.5">
+                            <span id="home-equipped-skin" class="text-sky-300">클래식 블루</span>
+                            <span class="text-slate-500">·</span>
+                            <span id="home-equipped-flame" class="text-orange-300">기본 배기</span>
+                        </div>
+                    </div>
+                    <button id="btn-start-game" class="game-btn w-full py-4 rounded-3xl font-title text-2xl tracking-wider bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white shadow-2xl shadow-orange-500/40 border-2 border-yellow-200/60">
+                        RACE START! 🏁
+                    </button>
+                </div>
+            </div>
+
+            <!-- 우측: 상점 / 나의 카트 / 순위표 사이드 메뉴 -->
+            <div class="flex lg:flex-col justify-center gap-2.5 pointer-events-auto">
+                <button id="btn-open-shop" class="game-btn flex-1 lg:flex-none lg:w-32 bg-gradient-to-br from-emerald-500 to-teal-600 border border-emerald-300/50 rounded-3xl p-3 sm:p-4 shadow-xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl">🛒</span>
+                    <span class="font-bold text-xs sm:text-sm text-white">상점</span>
+                    <span class="text-[10px] text-emerald-100 hidden sm:inline">스킨·불꽃 구매</span>
+                </button>
+                <button id="btn-open-garage" class="game-btn flex-1 lg:flex-none lg:w-32 bg-gradient-to-br from-sky-500 to-indigo-600 border border-sky-300/50 rounded-3xl p-3 sm:p-4 shadow-xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl">🏎️</span>
+                    <span class="font-bold text-xs sm:text-sm text-white">나의 카트</span>
+                    <span class="text-[10px] text-sky-100 hidden sm:inline">장착 변경</span>
+                </button>
+                <button id="btn-open-leaderboard" class="game-btn flex-1 lg:flex-none lg:w-32 bg-gradient-to-br from-amber-500 to-orange-600 border border-amber-300/50 rounded-3xl p-3 sm:p-4 shadow-xl flex flex-col items-center justify-center gap-1">
+                    <span class="text-2xl sm:text-3xl">🏆</span>
+                    <span class="font-bold text-xs sm:text-sm text-white">순위표</span>
+                    <span class="text-[10px] text-amber-100 hidden sm:inline">타임어택 랭킹</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 조작키 힌트 -->
+        <div class="hidden sm:flex justify-center pointer-events-none">
+            <div class="bg-slate-900/75 backdrop-blur-md border border-white/20 rounded-full px-5 py-1.5 text-xs text-slate-200 flex items-center gap-4 shadow-lg">
+                <span><b class="text-yellow-300 font-racing">W / S</b> 속도 증가·감소</span>
+                <span><b class="text-yellow-300 font-racing">A / D</b> 방향 조작</span>
+                <span><b class="text-yellow-300 font-racing">Shift / Z</b> 드리프트</span>
+                <span><b class="text-sky-300 font-racing">Space / Ctrl</b> 부스터</span>
+                <span><b class="text-emerald-300 font-racing">45° 쿼터백뷰</b> 지원</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. 인게임 레이싱 HUD ==================== -->
+    <div id="race-hud" class="hidden fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 pointer-events-none">
+        <!-- 상단 HUD -->
+        <div class="flex items-start justify-between gap-2">
+            <!-- 좌상단: 랩 & 순위/시간 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2 shadow-lg text-center min-w-[84px]">
+                    <div class="text-[10px] text-sky-300 font-bold tracking-wider">LAP</div>
+                    <div id="hud-lap" class="font-racing text-xl sm:text-2xl font-black text-white">1 / 3</div>
+                </div>
+                <div id="hud-rank-box" class="bg-slate-900/80 backdrop-blur-md border border-amber-400/40 rounded-2xl px-4 py-2 shadow-lg text-center min-w-[84px]">
+                    <div class="text-[10px] text-amber-300 font-bold tracking-wider">RANK</div>
+                    <div id="hud-rank" class="font-racing text-xl sm:text-2xl font-black text-amber-300">1st</div>
+                </div>
+                <div class="bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2 shadow-lg text-center">
+                    <div class="text-[10px] text-emerald-300 font-bold tracking-wider">TIME</div>
+                    <div id="hud-time" class="font-racing text-lg sm:text-xl font-bold text-white">00:00.00</div>
+                </div>
+            </div>
+
+            <!-- 중앙 상단: 현재 맵 이름 -->
+            <div class="hidden md:flex flex-col items-center bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-5 py-2 shadow-lg">
+                <span id="hud-map-name" class="font-bold text-sm text-white">빌리지 서킷</span>
+                <span id="hud-mode-label" class="text-[11px] text-sky-300">3랩 스피드전 · 45° 시점</span>
+            </div>
+
+            <!-- 우상단: 카메라 리셋 & 나가기 -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-reset-cam" title="45도 기본 시점으로 복귀" class="game-btn bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-sky-300 shadow-lg">
+                    🎥 45°
+                </button>
+                <button id="btn-exit-race" class="game-btn bg-rose-600/90 hover:bg-rose-500 border border-rose-300/40 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-lg">
+                    홈으로
+                </button>
+            </div>
+        </div>
+
+        <!-- 중앙 카운트다운 & 드리프트 알림 -->
+        <div class="flex-1 flex flex-col items-center justify-center">
+            <div id="countdown-text" class="hidden font-racing text-7xl sm:text-8xl font-black text-yellow-300 drop-shadow-[0_6px_20px_rgba(0,0,0,0.85)]"></div>
+            <div id="drift-status" class="hidden mt-2 px-4 py-1 rounded-full bg-orange-500/85 text-white font-racing font-bold text-sm shadow-lg">
+                DRIFT BOOST!
+            </div>
+        </div>
+
+        <!-- 하단 HUD -->
+        <div class="flex items-end justify-between gap-3">
+            <!-- 좌하단: 부스터 슬롯 + 드리프트 게이지 -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-3xl p-3.5 shadow-xl w-52 sm:w-64 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-sky-300 tracking-wider">N2O BOOSTER</span>
+                    <div class="flex items-center gap-1.5">
+                        <div id="boost-slot-1" class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-600 flex items-center justify-center text-sm opacity-40 transition">🔥</div>
+                        <div id="boost-slot-2" class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-600 flex items-center justify-center text-sm opacity-40 transition">🔥</div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                        <span>DRIFT GAUGE</span>
+                        <span id="hud-gauge-pct" class="font-racing text-yellow-300">0%</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600 p-0.5">
+                        <div id="hud-gauge-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 transition-all duration-75"></div>
+                    </div>
+                </div>
+                <div class="hidden sm:block text-[11px] text-slate-300 text-center leading-relaxed">
+                    <span class="text-yellow-300 font-bold">W/S</span> 가속·감속 · <span class="text-yellow-300 font-bold">A/D</span> 조향<br>
+                    <span class="text-yellow-300 font-bold">Shift</span> 드리프트 · <span class="text-sky-300 font-bold">Space/Ctrl</span> 부스터
+                </div>
+            </div>
+
+            <!-- 우하단: 미니맵 + 속도계 -->
+            <div class="flex items-end gap-3">
+                <div class="hidden sm:block bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-3xl p-2 shadow-xl">
+                    <canvas id="minimap-canvas" width="136" height="136" class="rounded-2xl bg-slate-950/80 block"></canvas>
+                </div>
+                <div class="bg-slate-900/80 backdrop-blur-md border border-white/20 rounded-3xl px-5 py-3.5 shadow-xl text-right min-w-[120px]">
+                    <div class="text-[10px] font-bold text-slate-400 tracking-wider">SPEED</div>
+                    <div class="flex items-baseline justify-end gap-1">
+                        <span id="hud-speed" class="font-racing text-3xl sm:text-4xl font-black text-white">0</span>
+                        <span class="text-xs font-bold text-sky-400">km/h</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 모바일 터치 컨트롤 (작은 화면 전용) -->
+        <div id="mobile-controls" class="sm:hidden flex items-center justify-between mt-2 pointer-events-auto">
+            <div class="flex gap-2">
+                <button id="touch-left" class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/25 text-xl font-bold active:bg-sky-500">◀</button>
+                <button id="touch-right" class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/25 text-xl font-bold active:bg-sky-500">▶</button>
+            </div>
+            <div class="flex gap-2">
+                <button id="touch-drift" class="px-3.5 h-14 rounded-2xl bg-orange-600/85 border border-orange-300/40 text-xs font-bold">드리프트</button>
+                <button id="touch-boost" class="px-3.5 h-14 rounded-2xl bg-sky-600/85 border border-sky-300/40 text-xs font-bold">부스터</button>
+                <button id="touch-brake" class="w-12 h-14 rounded-2xl bg-rose-600/85 border border-rose-300/40 text-xs font-bold">S</button>
+                <button id="touch-gas" class="w-14 h-14 rounded-2xl bg-emerald-600/90 border border-emerald-300/50 text-sm font-bold">W</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. 레이스 결과 모달 ==================== -->
+    <div id="result-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-md bg-slate-900 border border-amber-400/40 rounded-3xl p-6 shadow-2xl text-center">
+            <div id="result-trophy" class="text-5xl mb-2">🏆</div>
+            <h2 id="result-title" class="font-title text-3xl text-amber-300 mb-1">1등 완주!</h2>
+            <p id="result-subtitle" class="text-sm text-slate-300 mb-4">빌리지 서킷 · 3랩 스피드전</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-slate-800/90 rounded-2xl p-3 border border-white/10">
+                    <div class="text-[11px] text-slate-400">완주 시간</div>
+                    <div id="result-time" class="font-racing text-lg font-bold text-white mt-0.5">01:24.32</div>
+                </div>
+                <div class="bg-slate-800/90 rounded-2xl p-3 border border-amber-400/30">
+                    <div class="text-[11px] text-amber-300">획득 골드</div>
+                    <div id="result-gold" class="font-racing text-lg font-bold text-amber-300 mt-0.5">+250 G</div>
+                </div>
+            </div>
+
+            <!-- 타임어택 시 순위표 미리보기 -->
+            <div id="result-rank-info" class="hidden bg-slate-800/80 rounded-2xl p-3 mb-4 text-left border border-sky-400/30">
+                <div class="text-xs font-bold text-sky-300 mb-1.5">⏱️ 타임어택 순위 반영 완료!</div>
+                <div id="result-rank-summary" class="text-xs text-slate-200"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button id="btn-result-retry" class="game-btn py-3 rounded-2xl font-bold bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg">
+                    다시 달리기
+                </button>
+                <button id="btn-result-home" class="game-btn py-3 rounded-2xl font-bold bg-slate-700 hover:bg-slate-600 text-white">
+                    홈으로 돌아가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. 설정 모달 ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-md bg-slate-900 border border-white/20 rounded-3xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-xl text-white flex items-center gap-2">⚙️ 설정</h3>
+                <button class="modal-close-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- 사운드 볼륨 -->
+                <div class="bg-slate-800/70 rounded-2xl p-4 border border-white/10">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-bold text-sky-300">🔊 게임 소리 크기</span>
+                        <span id="settings-volume-val" class="font-racing text-sm text-white">70%</span>
+                    </div>
+                    <input id="settings-volume-slider" type="range" min="0" max="100" value="70"
+                        class="w-full accent-sky-400 cursor-pointer">
+                </div>
+
+                <!-- 아이디 / 비밀번호 수정 -->
+                <div class="bg-slate-800/70 rounded-2xl p-4 border border-white/10 space-y-3">
+                    <div class="text-sm font-bold text-amber-300">👤 계정 정보 수정</div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">새 아이디 (변경 시 입력)</label>
+                        <input id="settings-new-id" type="text" maxlength="14" placeholder="현재 아이디 유지 시 비워두기"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">새 비밀번호 (변경 시 입력)</label>
+                        <input id="settings-new-pw" type="password" maxlength="20" placeholder="새 비밀번호 (4자 이상)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400">
+                    </div>
+                    <button id="btn-save-account" class="game-btn w-full py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow">
+                        변경 사항 저장
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. 상점 모달 ==================== -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-2xl max-h-[88vh] flex flex-col bg-slate-900 border border-emerald-400/30 rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-xl text-white flex items-center gap-2">🛒 카트 상점</h3>
+                    <p class="text-xs text-slate-400">골드로 카트 스킨과 주행 불꽃 이펙트를 구매하세요!</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-800 border border-amber-400/40 rounded-xl px-3 py-1.5 text-sm font-racing text-amber-300">
+                        🪙 <span id="shop-gold-display">500 G</span>
+                    </div>
+                    <button class="modal-close-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+                </div>
+            </div>
+
+            <!-- 상점 카테고리 탭 -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-800 rounded-2xl mb-4">
+                <button id="shop-tab-skins" class="py-2 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow">🏎️ 자동차 스킨</button>
+                <button id="shop-tab-flames" class="py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white">🔥 주행 불꽃 이펙트</button>
+            </div>
+
+            <div id="shop-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1">
+                <!-- JS 렌더링 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. 나의 카트 (차고) 모달 ==================== -->
+    <div id="garage-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-2xl max-h-[88vh] flex flex-col bg-slate-900 border border-sky-400/30 rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-xl text-white flex items-center gap-2">🏎️ 나의 카트</h3>
+                    <p class="text-xs text-slate-400">보유한 스킨과 불꽃 이펙트를 장착하면 즉시 적용됩니다.</p>
+                </div>
+                <button class="modal-close-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-800 rounded-2xl mb-4">
+                <button id="garage-tab-skins" class="py-2 rounded-xl font-bold text-sm bg-sky-500 text-white shadow">🎨 보유 스킨</button>
+                <button id="garage-tab-flames" class="py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white">🔥 보유 불꽃</button>
+            </div>
+
+            <div id="garage-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1">
+                <!-- JS 렌더링 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 8. 타임어택 순위표 모달 ==================== -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-xl max-h-[88vh] flex flex-col bg-slate-900 border border-amber-400/30 rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-xl text-white flex items-center gap-2">🏆 타임어택 순위표</h3>
+                    <p class="text-xs text-slate-400">각 맵별 3바퀴 완주 최단 시간 랭킹입니다.</p>
+                </div>
+                <button class="modal-close-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <!-- 맵 필터 탭 -->
+            <div id="lb-map-tabs" class="flex gap-1.5 overflow-x-auto pb-2 mb-3">
+                <!-- JS 렌더링 -->
+            </div>
+
+            <!-- 랭킹 리스트 -->
+            <div id="lb-list" class="space-y-2 overflow-y-auto pr-1 flex-1">
+                <!-- JS 렌더링 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =========================================================================
+        // 1. 게임 데이터 정의 (스킨, 불꽃 이펙트, 5종 맵, 기본 랭킹)
+        // =========================================================================
+        const SKINS = [
+            { id: 'classic_blue', name: '클래식 블루', price: 0, bodyColor: 0x3b82f6, accentColor: 0xe0f2fe, wheelColor: 0x1e293b, badge: '#3b82f6', desc: '기본 지급되는 균형 잡힌 레이싱 카트' },
+            { id: 'crimson_fury', name: '크림슨 퓨리', price: 300, bodyColor: 0xef4444, accentColor: 0xfef08a, wheelColor: 0x111827, badge: '#ef4444', desc: '강렬한 레드 & 옐로우 스포츠 에디션' },
+            { id: 'emerald_viper', name: '에메랄드 바이퍼', price: 450, bodyColor: 0x10b981, accentColor: 0x0f172a, wheelColor: 0x064e3b, badge: '#10b981', desc: '날렵한 그린 컬러의 정글 레이서' },
+            { id: 'golden_king', name: '골든 킹', price: 700, bodyColor: 0xf59e0b, accentColor: 0xffffff, wheelColor: 0x451a03, badge: '#f59e0b', desc: '황금빛 광택이 빛나는 챔피언 전용 스킨' },
+            { id: 'cyber_purple', name: '사이버 퍼플', price: 850, bodyColor: 0x9333ea, accentColor: 0x22d3ee, wheelColor: 0x1e1b4b, badge: '#9333ea', desc: '네온 시안을 품은 미래형 사이버 카트' },
+            { id: 'stealth_black', name: '스텔스 블랙', price: 1000, bodyColor: 0x1e293b, accentColor: 0xf43f5e, wheelColor: 0x020617, badge: '#334155', desc: '무광 블랙과 네온 레드 포인트의 카리스마' },
+            { id: 'frost_white', name: '프로스트 화이트', price: 1200, bodyColor: 0xf8fafc, accentColor: 0x38bdf8, wheelColor: 0x0f172a, badge: '#e2e8f0', desc: '빙하처럼 깨끗하고 세련된 화이트 머신' }
+        ];
+
+        const FLAMES = [
+            { id: 'none', name: '기본 배기', price: 0, colors: [0x94a3b8], size: 0.25, badge: '💨', desc: '기본 배기 연기 효과' },
+            { id: 'classic_fire', name: '화염 파이어', price: 350, colors: [0xf97316, 0xef4444, 0xfacc15], size: 0.45, badge: '🔥', desc: '주행 시 뜨거운 주황빛 불꽃이 분출됩니다' },
+            { id: 'blue_plasma', name: '블루 플라즈마', price: 550, colors: [0x38bdf8, 0x2563eb, 0xe0f2fe], size: 0.48, badge: '⚡', desc: '푸른 플라즈마 에너지가 뒤를 수놓습니다' },
+            { id: 'neon_purple', name: '네온 퍼플', price: 750, colors: [0xc084fc, 0x9333ea, 0xf472b6], size: 0.50, badge: '🟣', desc: '몽환적인 보라색 네온 불꽃 이펙트' },
+            { id: 'gold_star', name: '골드 스타', price: 950, colors: [0xfde047, 0xf59e0b, 0xffffff], size: 0.52, badge: '✨', desc: '황금빛 불꽃과 별빛 스파크가 흩날립니다' },
+            { id: 'rainbow', name: '레인보우 버스트', price: 1400, colors: [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xa855f7], size: 0.56, badge: '🌈', desc: '무지개빛 화려한 불꽃을 내뿜는 최상급 이펙트' }
+        ];
+
+        // 5종의 난이도별 서킷 맵 (커브 개수, 도로 폭, AI 실력, 보상 차등)
+        const MAPS = [
+            {
+                id: 'village',
+                name: '빌리지 서킷',
+                difficulty: '쉬움',
+                diffColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+                desc: '화사한 초원과 부드러운 코너의 입문용 서킷',
+                rewardBase: 200,
+                aiSpeedFactor: 0.80,
+                roadWidth: 25,
+                skyColor: 0x7dd3fc,
+                groundColor: 0x4ade80,
+                roadColor: 0x334155,
+                curbColorA: 0xef4444,
+                curbColorB: 0xffffff,
+                propType: 'tree',
+                points: [
+                    [0, 0], [85, 0], [135, 35], [140, 100], [95, 145],
+                    [20, 150], [-55, 130], [-105, 85], [-105, 25], [-60, -5]
+                ]
+            },
+            {
+                id: 'desert',
+                name: '사막 오아시스',
+                difficulty: '쉬움',
+                diffColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+                desc: '뜨거운 모래 언덕과 완만한 S자 코너가 이어지는 코스',
+                rewardBase: 260,
+                aiSpeedFactor: 0.86,
+                roadWidth: 24,
+                skyColor: 0xfdba74,
+                groundColor: 0xeab308,
+                roadColor: 0x57534e,
+                curbColorA: 0xf97316,
+                curbColorB: 0xfef3c7,
+                propType: 'cactus',
+                points: [
+                    [0, 0], [90, 0], [145, 30], [130, 85], [70, 95],
+                    [65, 155], [10, 190], [-75, 165], [-120, 105], [-85, 40], [-65, 0]
+                ]
+            },
+            {
+                id: 'ice',
+                name: '아이스 빙하 협곡',
+                difficulty: '중간',
+                diffColor: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+                desc: '연속 헤어핀 커브가 등장하는 눈 덮인 빙하 서킷',
+                rewardBase: 360,
+                aiSpeedFactor: 0.93,
+                roadWidth: 22.5,
+                skyColor: 0xbae6fd,
+                groundColor: 0xe0f2fe,
+                roadColor: 0x475569,
+                curbColorA: 0x38bdf8,
+                curbColorB: 0xffffff,
+                propType: 'ice',
+                points: [
+                    [0, 0], [80, 0], [130, 20], [145, 75], [90, 90],
+                    [90, 140], [150, 175], [105, 225], [20, 210], [-20, 150],
+                    [-90, 165], [-135, 110], [-95, 50], [-65, 5]
+                ]
+            },
+            {
+                id: 'neon',
+                name: '네온 시티 나이트',
+                difficulty: '중간',
+                diffColor: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+                desc: '화려한 야경 속 급커브와 테크니컬 코너가 가득한 도심 코스',
+                rewardBase: 440,
+                aiSpeedFactor: 0.98,
+                roadWidth: 21.5,
+                skyColor: 0x0f172a,
+                groundColor: 0x1e1b4b,
+                roadColor: 0x1e293b,
+                curbColorA: 0xd946ef,
+                curbColorB: 0x22d3ee,
+                propType: 'neon',
+                points: [
+                    [0, 0], [95, 0], [140, 35], [110, 80], [155, 130],
+                    [110, 185], [40, 165], [15, 220], [-65, 210], [-95, 145],
+                    [-45, 105], [-125, 75], [-115, 15], [-55, -5]
+                ]
+            },
+            {
+                id: 'volcano',
+                name: '용암 화산 서킷',
+                difficulty: '어려움',
+                diffColor: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
+                desc: '좁은 도로, 잦은 급커브, 최상급 AI가 기다리는 극한의 화산 코스',
+                rewardBase: 600,
+                aiSpeedFactor: 1.05,
+                roadWidth: 20.5,
+                skyColor: 0x450a0a,
+                groundColor: 0x292524,
+                roadColor: 0x1c1917,
+                curbColorA: 0xf97316,
+                curbColorB: 0xfacc15,
+                propType: 'volcano',
+                points: [
+                    [0, 0], [80, 0], [130, 25], [105, 75], [155, 110],
+                    [125, 165], [65, 145], [75, 215], [5, 235], [-45, 185],
+                    [-110, 210], [-150, 150], [-95, 110], [-145, 55], [-95, 10], [-50, -5]
+                ]
+            }
+        ];
+
+        // 맵별 기본 NPC 타임어택 기록 (초 단위, 3바퀴 기준)
+        const DEFAULT_LEADERBOARDS = {
+            village: [
+                { name: '다오프로', time: 58.42 },
+                { name: '배찌드리프트', time: 63.15 },
+                { name: '디지니킹', time: 68.90 },
+                { name: '마리드러너', time: 75.20 }
+            ],
+            desert: [
+                { name: '사막의질주자', time: 66.80 },
+                { name: '모래폭풍', time: 72.45 },
+                { name: '오아시스킹', time: 79.10 },
+                { name: '카트초보', time: 86.50 }
+            ],
+            ice: [
+                { name: '빙하마스터', time: 78.30 },
+                { name: '눈보라레이서', time: 84.60 },
+                { name: '프로스트', time: 91.20 },
+                { name: '펭귄카트', time: 99.40 }
+            ],
+            neon: [
+                { name: '네온팬텀', time: 82.15 },
+                { name: '사이버드리프터', time: 88.90 },
+                { name: '나이트라이더', time: 96.40 },
+                { name: '도심질주', time: 105.00 }
+            ],
+            volcano: [
+                { name: '화산의제왕', time: 92.50 },
+                { name: '마그마부스터', time: 99.80 },
+                { name: '불꽃라이더', time: 108.35 },
+                { name: '용암도전자', time: 118.90 }
+            ]
+        };
+
+        // =========================================================================
+        // 2. 안전한 LocalStorage 래퍼 & 계정/상태 관리
+        // =========================================================================
+        const STORAGE_USERS_KEY = 'kart3d_users_v2';
+        const STORAGE_LB_KEY = 'kart3d_leaderboards_v2';
+
+        const memoryFallback = {};
+        function safeGet(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                return memoryFallback[key] !== undefined ? memoryFallback[key] : fallback;
+            }
+        }
+        function safeSet(key, value) {
+            memoryFallback[key] = value;
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch (e) {
+                // iFrame 제한 환경에서도 메모리 폴백으로 정상 동작
+            }
+        }
+
+        let usersDB = safeGet(STORAGE_USERS_KEY, {});
+        let leaderboardsDB = safeGet(STORAGE_LB_KEY, JSON.parse(JSON.stringify(DEFAULT_LEADERBOARDS)));
+        // 누락된 맵 키 보정
+        MAPS.forEach(m => {
+            if (!leaderboardsDB[m.id]) leaderboardsDB[m.id] = JSON.parse(JSON.stringify(DEFAULT_LEADERBOARDS[m.id]));
+        });
+
+        let currentUserId = null;
+        let currentUser = null;
+
+        function saveUsers() {
+            safeSet(STORAGE_USERS_KEY, usersDB);
+        }
+        function saveLeaderboards() {
+            safeSet(STORAGE_LB_KEY, leaderboardsDB);
+        }
+
+        // 전역 게임 상태
+        const gameState = {
+            phase: 'auth', // 'auth', 'home', 'countdown', 'racing', 'finished'
+            selectedMapId: 'village',
+            mode: 'race', // 'race' (3랩 스피드전) | 'timeattack' (타임어택)
+            totalLaps: 3,
+            raceTime: 0,
+            countdownTimer: 0,
+            volume: 0.7,
+            shopTab: 'skins',
+            garageTab: 'skins',
+            lbMapId: 'village'
+        };
+
+        // =========================================================================
+        // 3. 토스트 메시지 유틸리티 (alert 대체)
+        // =========================================================================
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-800/95 border-sky-400/50 text-sky-100',
+                success: 'bg-emerald-900/95 border-emerald-400/60 text-emerald-100',
+                error: 'bg-rose-900/95 border-rose-400/60 text-rose-100',
+                warn: 'bg-amber-900/95 border-amber-400/60 text-amber-100'
+            };
+            el.className = `px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold shadow-2xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-8px)';
+                setTimeout(() => el.remove(), 300);
+            }, 2400);
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            const ms = Math.floor((sec - Math.floor(sec)) * 100);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+        }
+
+        // =========================================================================
+        // 4. Tone.js 사운드 시스템
+        // =========================================================================
+        const soundEngine = {
+            initialized: false,
+            masterGain: null,
+            synth: null,
+            noiseSynth: null,
+            boostSynth: null,
+            init() {
+                if (this.initialized) return;
+                try {
+                    Tone.start();
+                    this.masterGain = new Tone.Gain(gameState.volume).toDestination();
+                    this.synth = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.1, release: 0.2 }
+                    }).connect(this.masterGain);
+                    this.boostSynth = new Tone.MonoSynth({
+                        oscillator: { type: 'sawtooth' },
+                        filter: { Q: 4, type: 'lowpass', rolloff: -24 },
+                        envelope: { attack: 0.05, decay: 0.3, sustain: 0.4, release: 0.4 }
+                    }).connect(this.masterGain);
+                    this.noiseSynth = new Tone.NoiseSynth({
+                        noise: { type: 'pink' },
+                        envelope: { attack: 0.02, decay: 0.1, sustain: 0.05, release: 0.1 }
+                    }).connect(this.masterGain);
+                    this.initialized = true;
+                } catch (e) {
+                    // 오디오 초기화 실패 시 무음으로 안전하게 진행
+                }
+            },
+            setVolume(vol) {
+                gameState.volume = Math.max(0, Math.min(1, vol));
+                if (this.masterGain) {
+                    this.masterGain.gain.rampTo(gameState.volume, 0.05);
+                }
+            },
+            playBeep(high = false) {
+                if (!this.initialized || gameState.volume <= 0) return;
+                try {
+                    this.synth.triggerAttackRelease(high ? 'C6' : 'G4', high ? '0.25' : '0.12');
+                } catch (e) {}
+            },
+            playBoost() {
+                if (!this.initialized || gameState.volume <= 0) return;
+                try {
+                    this.boostSynth.triggerAttackRelease('C3', '0.5');
+                    setTimeout(() => {
+                        try { this.boostSynth.triggerAttackRelease('G3', '0.35'); } catch (e) {}
+                    }, 120);
+                } catch (e) {}
+            },
+            playDriftTick() {
+                if (!this.initialized || gameState.volume <= 0) return;
+                try {
+                    this.noiseSynth.triggerAttackRelease('0.06', undefined, 0.15);
+                } catch (e) {}
+            },
+            playFinish() {
+                if (!this.initialized || gameState.volume <= 0) return;
+                try {
+                    const notes = ['C5', 'E5', 'G5', 'C6'];
+                    notes.forEach((n, idx) => {
+                        setTimeout(() => {
+                            try { this.synth.triggerAttackRelease(n, '0.22'); } catch (e) {}
+                        }, idx * 110);
+                    });
+                } catch (e) {}
+            }
+        };
+
+        // =========================================================================
+        // 5. Three.js 3D 씬, 트랙 빌더, 카트 빌더, 파티클 시스템
+        // =========================================================================
+        let scene, camera, renderer;
+        let worldGroup = null;
+        let showcaseGroup = null;
+        let showcaseKart = null;
+
+        // 현재 트랙 데이터
+        let currentTrack = null;
+        let playerKart = null;
+        let aiKarts = [];
+        let flameParticles = [];
+        let driftSoundCooldown = 0;
+
+        // 마우스 카메라 오프셋 (기본 45도 쿼터백뷰 + 드래그 회전 지원)
+        const camControl = {
+            isDragging: false,
+            lastX: 0,
+            yawOffset: 0,
+            pitchOffset: 0
+        };
+
+        function initThree() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.Fog(0x0f172a, 140, 420);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 650);
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // 조명
+            const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(110, 180, 90);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+
+            showcaseGroup = new THREE.Group();
+            scene.add(showcaseGroup);
+
+            buildShowcaseScene();
+
+            window.addEventListener('resize', onResize);
+
+            // 마우스 드래그 시점 조절
+            canvas.addEventListener('mousedown', (e) => {
+                if (gameState.phase !== 'racing' && gameState.phase !== 'countdown') return;
+                camControl.isDragging = true;
+                camControl.lastX = e.clientX;
+            });
+            window.addEventListener('mouseup', () => { camControl.isDragging = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!camControl.isDragging) return;
+                const dx = e.clientX - camControl.lastX;
+                camControl.lastX = e.clientX;
+                camControl.yawOffset = Math.max(-1.2, Math.min(1.2, camControl.yawOffset - dx * 0.006));
+            });
+        }
+
+        function onResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 3D 카트 메시 생성
+        function createKartMesh(skinData, isPlayer = false) {
+            const group = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: skinData.bodyColor,
+                roughness: 0.35,
+                metalness: 0.25
+            });
+            const accentMat = new THREE.MeshStandardMaterial({
+                color: skinData.accentColor,
+                roughness: 0.3,
+                metalness: 0.35
+            });
+            const wheelMat = new THREE.MeshStandardMaterial({
+                color: skinData.wheelColor,
+                roughness: 0.85
+            });
+
+            // 하부 섀시
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 3.6), bodyMat);
+            chassis.position.y = 0.65;
+            chassis.castShadow = true;
+            group.add(chassis);
+
+            // 전면 범퍼 & 노즈
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 1.1), accentMat);
+            nose.position.set(0, 0.58, 2.0);
+            nose.castShadow = true;
+            group.add(nose);
+
+            // 상단 콕핏 카울
+            const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 1.5), accentMat);
+            cowl.position.set(0, 1.05, 0.35);
+            group.add(cowl);
+
+            // 리어 스포일러
+            const spoilerWing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.55), accentMat);
+            spoilerWing.position.set(0, 1.55, -1.65);
+            spoilerWing.castShadow = true;
+            group.add(spoilerWing);
+
+            const strutGeo = new THREE.BoxGeometry(0.14, 0.65, 0.22);
+            const strutL = new THREE.Mesh(strutGeo, bodyMat);
+            strutL.position.set(-0.7, 1.2, -1.6);
+            const strutR = new THREE.Mesh(strutGeo, bodyMat);
+            strutR.position.set(0.7, 1.2, -1.6);
+            group.add(strutL, strutR);
+
+            // 듀얼 배기 파이프
+            const pipeMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 });
+            const pipeGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.65, 10);
+            pipeGeo.rotateX(Math.PI / 2);
+            const pipeL = new THREE.Mesh(pipeGeo, pipeMat);
+            pipeL.position.set(-0.5, 0.72, -1.95);
+            const pipeR = new THREE.Mesh(pipeGeo, pipeMat);
+            pipeR.position.set(0.5, 0.72, -1.95);
+            group.add(pipeL, pipeR);
+
+            // 드라이버 (귀여운 헬멧 캐릭터)
+            const torso = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.38, 0.48, 0.75, 12),
+                new THREE.MeshStandardMaterial({ color: isPlayer ? 0x0ea5e9 : 0xf43f5e, roughness: 0.5 })
+            );
+            torso.position.set(0, 1.25, -0.25);
+            group.add(torso);
+
+            const helmet = new THREE.Mesh(
+                new THREE.SphereGeometry(0.46, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+            );
+            helmet.position.set(0, 1.82, -0.22);
+            helmet.castShadow = true;
+            group.add(helmet);
+
+            const visor = new THREE.Mesh(
+                new THREE.BoxGeometry(0.68, 0.24, 0.35),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.8 })
+            );
+            visor.position.set(0, 1.84, 0.14);
+            group.add(visor);
+
+            // 바퀴 4개
+            const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.42, 16);
+            wheelGeo.rotateZ(Math.PI / 2);
+            const wheelPositions = [
+                [-1.18, 0.48, 1.25],
+                [1.18, 0.48, 1.25],
+                [-1.22, 0.52, -1.15],
+                [1.22, 0.52, -1.15]
+            ];
+            wheelPositions.forEach(([x, y, z]) => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(x, y, z);
+                w.castShadow = true;
+                group.add(w);
+            });
+
+            return group;
+        }
+
+        // 홈 화면용 3D 카트 쇼케이스
+        function buildShowcaseScene() {
+            while (showcaseGroup.children.length > 0) {
+                showcaseGroup.remove(showcaseGroup.children[0]);
+            }
+            // 바닥 원형 턴테이블
+            const pad = new THREE.Mesh(
+                new THREE.CylinderGeometry(4.2, 4.7, 0.5, 32),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 })
+            );
+            pad.position.y = -0.25;
+            showcaseGroup.add(pad);
+
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(4.35, 0.12, 12, 48),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.02;
+            showcaseGroup.add(ring);
+
+            // 배경 그리드
+            const grid = new THREE.GridHelper(60, 30, 0x38bdf8, 0x1e293b);
+            grid.position.y = -0.5;
+            showcaseGroup.add(grid);
+
+            refreshShowcaseKart();
+        }
+
+        function refreshShowcaseKart() {
+            if (!showcaseGroup) return;
+            if (showcaseKart) {
+                showcaseGroup.remove(showcaseKart);
+                showcaseKart = null;
+            }
+            const skinId = currentUser ? currentUser.equippedSkin : 'classic_blue';
+            const skin = SKINS.find(s => s.id === skinId) || SKINS[0];
+            showcaseKart = createKartMesh(skin, true);
+            showcaseGroup.add(showcaseKart);
+        }
+
+        // 불꽃 파티클 생성 & 업데이트
+        function spawnFlameParticle(originPos, forwardDir, flameData, isBoost = false, isDrift = false) {
+            const colors = isBoost ? [0x38bdf8, 0x0ea5e9, 0xffffff] : (isDrift ? [0xfacc15, 0xf97316] : flameData.colors);
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const radius = (isBoost ? 0.58 : flameData.size) * (0.75 + Math.random() * 0.5);
+
+            const mesh = new THREE.Mesh(
+                new THREE.SphereGeometry(radius, 6, 6),
+                new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
+            );
+            mesh.position.copy(originPos);
+            mesh.position.x += (Math.random() - 0.5) * 0.45;
+            mesh.position.y += (Math.random() - 0.5) * 0.25;
+            mesh.position.z += (Math.random() - 0.5) * 0.45;
+
+            const targetGroup = (gameState.phase === 'home' || gameState.phase === 'auth') ? showcaseGroup : worldGroup;
+            targetGroup.add(mesh);
+
+            flameParticles.push({
+                mesh,
+                parent: targetGroup,
+                vel: new THREE.Vector3(
+                    -forwardDir.x * (5 + Math.random() * 5) + (Math.random() - 0.5) * 2,
+                    1.2 + Math.random() * 1.8,
+                    -forwardDir.z * (5 + Math.random() * 5) + (Math.random() - 0.5) * 2
+                ),
+                life: 0.35 + Math.random() * 0.2,
+                maxLife: 0.55
+            });
+        }
+
+        function updateFlameParticles(dt) {
+            for (let i = flameParticles.length - 1; i >= 0; i--) {
+                const p = flameParticles[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    p.parent.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    flameParticles.splice(i, 1);
+                } else {
+                    p.mesh.position.addScaledVector(p.vel, dt);
+                    const ratio = p.life / p.maxLife;
+                    p.mesh.scale.setScalar(Math.max(0.1, ratio));
+                    p.mesh.material.opacity = Math.min(1, ratio * 1.4);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. 5종 3D 트랙 생성기
+        // =========================================================================
+        function clearWorld() {
+            flameParticles.forEach(p => {
+                p.parent.remove(p.mesh);
+                p.mesh.geometry.dispose();
+                p.mesh.material.dispose();
+            });
+            flameParticles = [];
+            while (worldGroup.children.length > 0) {
+                worldGroup.remove(worldGroup.children[0]);
+            }
+            aiKarts = [];
+            playerKart = null;
+        }
+
+        function buildTrack(mapConfig) {
+            clearWorld();
+
+            scene.background = new THREE.Color(mapConfig.skyColor);
+            scene.fog = new THREE.Fog(mapConfig.skyColor, 150, 440);
+
+            // 대지
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(1100, 1100),
+                new THREE.MeshStandardMaterial({ color: mapConfig.groundColor, roughness: 0.95 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.15;
+            ground.receiveShadow = true;
+            worldGroup.add(ground);
+
+            // 스플라인 생성
+            const vecPoints = mapConfig.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
+            const curve = new THREE.CatmullRomCurve3(vecPoints, true, 'catmullrom', 0.45);
+            const samplesCount = 320;
+            const samples = [];
+            for (let i = 0; i < samplesCount; i++) {
+                const t = i / samplesCount;
+                const pos = curve.getPointAt(t);
+                const tan = curve.getTangentAt(t).normalize();
+                const right = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+                samples.push({ t, pos, tan, right });
+            }
+
+            const halfW = mapConfig.roadWidth / 2;
+
+            // 도로 리본 지오메트리
+            const roadPositions = [];
+            const roadIndices = [];
+            for (let i = 0; i < samplesCount; i++) {
+                const s = samples[i];
+                const leftP = s.pos.clone().addScaledVector(s.right, -halfW);
+                const rightP = s.pos.clone().addScaledVector(s.right, halfW);
+                roadPositions.push(leftP.x, 0.05, leftP.z, rightP.x, 0.05, rightP.z);
+
+                const next = (i + 1) % samplesCount;
+                const a = i * 2;
+                const b = i * 2 + 1;
+                const c = next * 2;
+                const d = next * 2 + 1;
+                roadIndices.push(a, c, b, b, c, d);
+            }
+            const roadGeo = new THREE.BufferGeometry();
+            roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3));
+            roadGeo.setIndex(roadIndices);
+            roadGeo.computeVertexNormals();
+            const roadMesh = new THREE.Mesh(
+                roadGeo,
+                new THREE.MeshStandardMaterial({ color: mapConfig.roadColor, roughness: 0.85, side: THREE.DoubleSide })
+            );
+            roadMesh.receiveShadow = true;
+            worldGroup.add(roadMesh);
+
+            // 도로 경계선을 따라 매끄럽게 이어지는 연속 3D 곡선 펜스 & 중앙 점선
+            const fenceMatA = new THREE.MeshStandardMaterial({
+                color: mapConfig.curbColorA,
+                roughness: 0.5,
+                metalness: 0.15,
+                side: THREE.DoubleSide
+            });
+            const fenceMatB = new THREE.MeshStandardMaterial({
+                color: mapConfig.curbColorB,
+                roughness: 0.5,
+                metalness: 0.15,
+                side: THREE.DoubleSide
+            });
+            const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            const fenceWidth = 1.25;
+            const fenceBaseY = 0.05;
+            const fenceTopY = 1.05;
+
+            const vertsA = [];
+            const vertsB = [];
+
+            const pushQuad = (arr, p1, p2, p3, p4) => {
+                arr.push(
+                    p1.x, p1.y, p1.z,
+                    p2.x, p2.y, p2.z,
+                    p3.x, p3.y, p3.z,
+                    p1.x, p1.y, p1.z,
+                    p3.x, p3.y, p3.z,
+                    p4.x, p4.y, p4.z
+                );
+            };
+
+            // 좌/우 펜스를 스플라인 정점 그대로 연결하여 도로 안쪽 침범 없이 완벽한 곡선으로 생성
+            [-1, 1].forEach(side => {
+                const innerOffset = side * halfW;
+                const outerOffset = side * (halfW + fenceWidth);
+
+                for (let i = 0; i < samplesCount; i++) {
+                    const s0 = samples[i];
+                    const s1 = samples[(i + 1) % samplesCount];
+                    const targetVerts = (Math.floor(i / 2) % 2 === 0) ? vertsA : vertsB;
+
+                    const in0 = s0.pos.clone().addScaledVector(s0.right, innerOffset);
+                    const out0 = s0.pos.clone().addScaledVector(s0.right, outerOffset);
+                    const in1 = s1.pos.clone().addScaledVector(s1.right, innerOffset);
+                    const out1 = s1.pos.clone().addScaledVector(s1.right, outerOffset);
+
+                    const in0B = new THREE.Vector3(in0.x, fenceBaseY, in0.z);
+                    const in0T = new THREE.Vector3(in0.x, fenceTopY, in0.z);
+                    const out0B = new THREE.Vector3(out0.x, fenceBaseY, out0.z);
+                    const out0T = new THREE.Vector3(out0.x, fenceTopY, out0.z);
+
+                    const in1B = new THREE.Vector3(in1.x, fenceBaseY, in1.z);
+                    const in1T = new THREE.Vector3(in1.x, fenceTopY, in1.z);
+                    const out1B = new THREE.Vector3(out1.x, fenceBaseY, out1.z);
+                    const out1T = new THREE.Vector3(out1.x, fenceTopY, out1.z);
+
+                    // 내측 벽면 (도로 경계와 정확히 밀착)
+                    pushQuad(targetVerts, in0B, in1B, in1T, in0T);
+                    // 상단 면
+                    pushQuad(targetVerts, in0T, in1T, out1T, out0T);
+                    // 외측 벽면
+                    pushQuad(targetVerts, out0B, out1B, out1T, out0T);
+                }
+            });
+
+            [
+                { verts: vertsA, mat: fenceMatA },
+                { verts: vertsB, mat: fenceMatB }
+            ].forEach(({ verts, mat }) => {
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+                geo.computeVertexNormals();
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                worldGroup.add(mesh);
+            });
+
+            // 중앙 점선 (두 인접 샘플의 중간점과 방향 벡터로 커브 정렬)
+            for (let i = 0; i < samplesCount; i += 4) {
+                const s = samples[i];
+                const nextS = samples[(i + 2) % samplesCount];
+                const mid = s.pos.clone().add(nextS.pos).multiplyScalar(0.5);
+                const dir = nextS.pos.clone().sub(s.pos);
+                const segLen = dir.length();
+                const angle = Math.atan2(dir.x, dir.z);
+
+                const dash = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, segLen * 0.7), dashMat);
+                dash.position.set(mid.x, 0.09, mid.z);
+                dash.rotation.y = angle;
+                worldGroup.add(dash);
+            }
+
+            // 스타트/피니시 게이트
+            const startS = samples[0];
+            const startAngle = Math.atan2(startS.tan.x, startS.tan.z);
+            const gateGroup = new THREE.Group();
+            gateGroup.position.copy(startS.pos);
+            gateGroup.rotation.y = startAngle;
+
+            // 체커보드 라인
+            const tiles = 8;
+            const tileW = mapConfig.roadWidth / tiles;
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < tiles; c++) {
+                    const isWhite = (r + c) % 2 === 0;
+                    const tile = new THREE.Mesh(
+                        new THREE.BoxGeometry(tileW, 0.1, 1.5),
+                        new THREE.MeshBasicMaterial({ color: isWhite ? 0xffffff : 0x0f172a })
+                    );
+                    tile.position.set(-halfW + tileW * (c + 0.5), 0.1, (r - 0.5) * 1.5);
+                    gateGroup.add(tile);
+                }
+            }
+            // 아치 기둥 & 상단 배너
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 11, 1.4), pillarMat);
+            pL.position.set(-halfW - 1.5, 5.5, 0);
+            const pR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 11, 1.4), pillarMat);
+            pR.position.set(halfW + 1.5, 5.5, 0);
+            const banner = new THREE.Mesh(
+                new THREE.BoxGeometry(mapConfig.roadWidth + 4.4, 2.2, 1.6),
+                new THREE.MeshStandardMaterial({ color: mapConfig.curbColorA, roughness: 0.35 })
+            );
+            banner.position.set(0, 10.5, 0);
+            gateGroup.add(pL, pR, banner);
+            worldGroup.add(gateGroup);
+
+            // 테마별 주변 배경 오브젝트 배치
+            for (let i = 0; i < samplesCount; i += 5) {
+                const s = samples[i];
+                [-1, 1].forEach(side => {
+                    const dist = halfW + 7 + Math.random() * 18;
+                    const pos = s.pos.clone().addScaledVector(s.right, side * dist);
+                    // 다른 도로 구간과 겹치지 않는지 간단 체크
+                    let tooClose = false;
+                    for (let j = 0; j < samplesCount; j += 10) {
+                        if (samples[j].pos.distanceTo(pos) < halfW + 4.5) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (!tooClose) {
+                        worldGroup.add(createThemeProp(mapConfig.propType, pos));
+                    }
+                });
+            }
+
+            // 미니맵 바운딩 박스 계산
+            let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+            samples.forEach(s => {
+                if (s.pos.x < minX) minX = s.pos.x;
+                if (s.pos.x > maxX) maxX = s.pos.x;
+                if (s.pos.z < minZ) minZ = s.pos.z;
+                if (s.pos.z > maxZ) maxZ = s.pos.z;
+            });
+
+            currentTrack = {
+                config: mapConfig,
+                curve,
+                samples,
+                samplesCount,
+                halfW,
+                bounds: { minX, maxX, minZ, maxZ }
+            };
+        }
+
+        function createThemeProp(type, pos) {
+            const g = new THREE.Group();
+            g.position.set(pos.x, 0, pos.z);
+            const scale = 0.85 + Math.random() * 0.7;
+
+            if (type === 'tree') {
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.45, 0.65, 3.2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x78350f })
+                );
+                trunk.position.y = 1.6;
+                const leaves = new THREE.Mesh(
+                    new THREE.ConeGeometry(2.5, 5.5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x16a34a })
+                );
+                leaves.position.y = 5.2;
+                g.add(trunk, leaves);
+            } else if (type === 'cactus') {
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.6, 0.7, 4.5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x15803d })
+                );
+                body.position.y = 2.25;
+                g.add(body);
+            } else if (type === 'ice') {
+                const crystal = new THREE.Mesh(
+                    new THREE.ConeGeometry(2.2, 7.5, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15, metalness: 0.2 })
+                );
+                crystal.position.y = 3.75;
+                g.add(crystal);
+            } else if (type === 'neon') {
+                const h = 8 + Math.random() * 14;
+                const bldg = new THREE.Mesh(
+                    new THREE.BoxGeometry(4.5, h, 4.5),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+                );
+                bldg.position.y = h / 2;
+                const neonColor = Math.random() > 0.5 ? 0xd946ef : 0x22d3ee;
+                const strip = new THREE.Mesh(
+                    new THREE.BoxGeometry(4.7, 0.6, 4.7),
+                    new THREE.MeshBasicMaterial({ color: neonColor })
+                );
+                strip.position.y = h - 1.2;
+                g.add(bldg, strip);
+            } else {
+                // volcano
+                const rock = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(2.8, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.9 })
+                );
+                rock.position.y = 2.0;
+                const lavaGlow = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.1, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf97316 })
+                );
+                lavaGlow.position.y = 0.6;
+                g.add(rock, lavaGlow);
+            }
+            g.scale.setScalar(scale);
+            return g;
+        }
+
+        // 스플라인 최근접 인덱스 탐색
+        function findNearestTrackSample(pos, hintIndex = 0) {
+            const samples = currentTrack.samples;
+            const n = currentTrack.samplesCount;
+            let bestIdx = hintIndex % n;
+            let bestDistSq = Infinity;
+
+            // 힌트 주변 35개 우선 탐색
+            for (let offset = -35; offset <= 35; offset++) {
+                const idx = (hintIndex + offset + n) % n;
+                const dSq = pos.distanceToSquared(samples[idx].pos);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    bestIdx = idx;
+                }
+            }
+            // 너무 멀어졌으면 전체 탐색
+            if (bestDistSq > 900) {
+                for (let i = 0; i < n; i++) {
+                    const dSq = pos.distanceToSquared(samples[i].pos);
+                    if (dSq < bestDistSq) {
+                        bestDistSq = dSq;
+                        bestIdx = i;
+                    }
+                }
+            }
+            return { index: bestIdx, sample: samples[bestIdx], dist: Math.sqrt(bestDistSq) };
+        }
+
+        // =========================================================================
+        // 7. 레이스 시작, 물리/주행, AI, 미니맵
+        // =========================================================================
+        const keys = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+
+        function startRace() {
+            soundEngine.init();
+            const mapConfig = MAPS.find(m => m.id === gameState.selectedMapId) || MAPS[0];
+            buildTrack(mapConfig);
+
+            showcaseGroup.visible = false;
+            worldGroup.visible = true;
+
+            // 플레이어 카트 생성
+            const skin = SKINS.find(s => s.id === currentUser.equippedSkin) || SKINS[0];
+            const flame = FLAMES.find(f => f.id === currentUser.equippedFlame) || FLAMES[0];
+
+            const startIdx = (currentTrack.samplesCount - 4) % currentTrack.samplesCount;
+            const startS = currentTrack.samples[startIdx];
+            const startHeading = Math.atan2(startS.tan.x, startS.tan.z);
+
+            const pMesh = createKartMesh(skin, true);
+            const pPos = startS.pos.clone().addScaledVector(startS.right, -2.5);
+            pMesh.position.copy(pPos);
+            pMesh.rotation.y = startHeading;
+            worldGroup.add(pMesh);
+
+            playerKart = {
+                mesh: pMesh,
+                pos: pPos,
+                heading: startHeading,
+                visualDriftAngle: 0,
+                speed: 0,
+                maxSpeed: 54,
+                boostTimer: 0,
+                miniBoostTimer: 0,
+                boostCount: 0,
+                driftGauge: 0,
+                isDrifting: false,
+                driftDir: 0,
+                wasDrifting: false,
+                trackIndex: startIdx,
+                lap: 1,
+                passedHalfway: false,
+                finished: false,
+                finishTime: 0,
+                flameData: flame,
+                flameTimer: 0
+            };
+
+            // 3랩 스피드전일 때만 AI 라이벌 3명 배치
+            aiKarts = [];
+            if (gameState.mode === 'race') {
+                const aiProfiles = [
+                    { name: 'AI 다오', skin: SKINS[1], lateral: 2.5, speedMul: 0.97 },
+                    { name: 'AI 배찌', skin: SKINS[3], lateral: -2.5, speedMul: 1.01 },
+                    { name: 'AI 네오', skin: SKINS[4], lateral: 2.5, speedMul: 1.04 }
+                ];
+                aiProfiles.forEach((prof, idx) => {
+                    const aiIdx = (currentTrack.samplesCount - 4 - (idx + 1) * 2 + currentTrack.samplesCount) % currentTrack.samplesCount;
+                    const s = currentTrack.samples[aiIdx];
+                    const h = Math.atan2(s.tan.x, s.tan.z);
+                    const mesh = createKartMesh(prof.skin, false);
+                    const pos = s.pos.clone().addScaledVector(s.right, prof.lateral);
+                    mesh.position.copy(pos);
+                    mesh.rotation.y = h;
+                    worldGroup.add(mesh);
+
+                    aiKarts.push({
+                        name: prof.name,
+                        mesh,
+                        pos,
+                        heading: h,
+                        speed: 0,
+                        baseMaxSpeed: 50 * mapConfig.aiSpeedFactor * prof.speedMul,
+                        lateralTarget: prof.lateral,
+                        lateralTimer: 1 + Math.random() * 2,
+                        trackIndex: aiIdx,
+                        lap: 1,
+                        passedHalfway: false,
+                        finished: false,
+                        finishTime: 0
+                    });
+                });
+            }
+
+            // 상태 초기화
+            camControl.yawOffset = 0;
+            gameState.phase = 'countdown';
+            gameState.raceTime = 0;
+            gameState.countdownTimer = 3.4;
+
+            // UI 전환
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            document.getElementById('race-hud').classList.remove('hidden');
+            document.getElementById('hud-map-name').textContent = `${mapConfig.name} (${mapConfig.difficulty})`;
+            document.getElementById('hud-mode-label').textContent =
+                gameState.mode === 'race' ? '3랩 스피드전 · 45° 쿼터백뷰' : '타임어택 · 45° 쿼터백뷰';
+            document.getElementById('hud-rank-box').style.display = gameState.mode === 'race' ? 'block' : 'none';
+
+            updateCamera45Deg(true);
+            runCountdownSequence();
+        }
+
+        let countdownInterval = null;
+        function runCountdownSequence() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            const cdEl = document.getElementById('countdown-text');
+            let count = 3;
+            const showNum = (txt, isGo = false) => {
+                cdEl.classList.remove('hidden', 'animate-pop');
+                void cdEl.offsetWidth;
+                cdEl.textContent = txt;
+                cdEl.style.color = isGo ? '#4ade80' : '#fde047';
+                cdEl.classList.add('animate-pop');
+                soundEngine.playBeep(isGo);
+            };
+            showNum('3');
+            countdownInterval = setInterval(() => {
+                if (gameState.phase !== 'countdown') {
+                    clearInterval(countdownInterval);
+                    return;
+                }
+                count--;
+                if (count > 0) {
+                    showNum(String(count));
+                } else {
+                    clearInterval(countdownInterval);
+                    showNum('GO!', true);
+                    gameState.phase = 'racing';
+                    setTimeout(() => cdEl.classList.add('hidden'), 650);
+                }
+            }, 900);
+        }
+
+        function updatePlayerKart(dt) {
+            const k = playerKart;
+            if (!k || k.finished) return;
+
+            // 부스터 발동 처리 (Space / Ctrl)
+            if (keys.boost) {
+                keys.boost = false;
+                if (k.boostCount > 0 && k.boostTimer <= 0.1) {
+                    k.boostCount--;
+                    k.boostTimer = 2.6;
+                    soundEngine.playBoost();
+                }
+            }
+
+            if (k.boostTimer > 0) k.boostTimer = Math.max(0, k.boostTimer - dt);
+            if (k.miniBoostTimer > 0) k.miniBoostTimer = Math.max(0, k.miniBoostTimer - dt);
+
+            const isBoosting = k.boostTimer > 0;
+            const isMiniBoosting = k.miniBoostTimer > 0;
+            document.getElementById('boost-overlay').classList.toggle('active', isBoosting);
+
+            // 최고 속도 및 가속도 계산 (W: 속도 증가, S: 속도 감소)
+            const currentMax = k.maxSpeed + (isBoosting ? 24 : 0) + (isMiniBoosting ? 10 : 0);
+            if (keys.up) {
+                k.speed += (isBoosting ? 58 : 34) * dt;
+            } else if (keys.down) {
+                if (k.speed > 2) {
+                    k.speed -= 48 * dt; // 브레이크
+                } else {
+                    k.speed -= 18 * dt; // 후진
+                }
+            } else {
+                // 자연 감속
+                k.speed *= Math.pow(0.45, dt);
+                if (Math.abs(k.speed) < 0.2) k.speed = 0;
+            }
+
+            if (isBoosting && k.speed < currentMax * 0.85) {
+                k.speed += 50 * dt;
+            }
+            k.speed = Math.max(-16, Math.min(currentMax, k.speed));
+
+            // 조향 (A: 좌회전, D: 우회전) & 드리프트
+            const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+            const canDrift = keys.drift && k.speed > 22 && (steerInput !== 0 || k.isDrifting);
+
+            if (canDrift) {
+                if (!k.isDrifting && steerInput !== 0) {
+                    k.isDrifting = true;
+                    k.driftDir = steerInput;
+                }
+                const turnPower = (steerInput !== 0 ? steerInput : k.driftDir * 0.5) * 2.55;
+                k.heading += turnPower * dt;
+                k.visualDriftAngle = THREE.MathUtils.lerp(k.visualDriftAngle, k.driftDir * 0.38, dt * 8);
+
+                // 드리프트 게이지 충전
+                k.driftGauge += 38 * dt;
+                if (k.driftGauge >= 100) {
+                    if (k.boostCount < 2) {
+                        k.boostCount++;
+                        k.driftGauge = 0;
+                        showToast('🔥 N2O 부스터 획득! (Space / Ctrl)', 'info');
+                    } else {
+                        k.driftGauge = 100;
+                    }
+                }
+                // 드리프트 사운드 & 스파크
+                driftSoundCooldown -= dt;
+                if (driftSoundCooldown <= 0) {
+                    soundEngine.playDriftTick();
+                    driftSoundCooldown = 0.14;
+                }
+            } else {
+                // 드리프트 탈출 시 짧은 순간 부스터(순부) 발동
+                if (k.isDrifting && k.speed > 20) {
+                    k.miniBoostTimer = 0.65;
+                    const ds = document.getElementById('drift-status');
+                    ds.classList.remove('hidden');
+                    setTimeout(() => ds.classList.add('hidden'), 650);
+                }
+                k.isDrifting = false;
+                k.driftDir = 0;
+                k.visualDriftAngle = THREE.MathUtils.lerp(k.visualDriftAngle, 0, dt * 10);
+
+                const speedRatio = Math.min(1, Math.abs(k.speed) / 18);
+                const dirSign = k.speed >= 0 ? 1 : -1;
+                k.heading += steerInput * 1.95 * speedRatio * dirSign * dt;
+            }
+
+            // 이동 적용
+            const moveDir = new THREE.Vector3(Math.sin(k.heading), 0, Math.cos(k.heading));
+            k.pos.addScaledVector(moveDir, k.speed * dt);
+
+            // 트랙 경계 충돌 보정 & 랩 체크
+            const nearest = findNearestTrackSample(k.pos, k.trackIndex);
+            const prevIdx = k.trackIndex;
+            k.trackIndex = nearest.index;
+
+            // 좌우 이탈 제한
+            const toKart = k.pos.clone().sub(nearest.sample.pos);
+            const lateralDist = toKart.dot(nearest.sample.right);
+            const limit = currentTrack.halfW - 1.1;
+            if (Math.abs(lateralDist) > limit) {
+                const clamped = Math.sign(lateralDist) * limit;
+                k.pos.copy(nearest.sample.pos).addScaledVector(nearest.sample.right, clamped);
+                k.speed *= 0.92; // 벽 마찰 감속
+            }
+
+            // 랩 진행 판정 (체크포인트 40%~65% 통과 후 결승선 통과 시 1랩 증가)
+            const progress = k.trackIndex / currentTrack.samplesCount;
+            if (progress > 0.4 && progress < 0.65) {
+                k.passedHalfway = true;
+            }
+            if (k.passedHalfway && prevIdx > currentTrack.samplesCount * 0.85 && k.trackIndex < currentTrack.samplesCount * 0.15) {
+                k.passedHalfway = false;
+                if (k.lap >= gameState.totalLaps) {
+                    k.finished = true;
+                    k.finishTime = gameState.raceTime;
+                    onPlayerFinish();
+                } else {
+                    k.lap++;
+                    soundEngine.playBeep(true);
+                    showToast(`🏁 LAP ${k.lap} / ${gameState.totalLaps}`, 'info');
+                }
+            }
+
+            // 메시 트랜스폼 반영
+            k.mesh.position.copy(k.pos);
+            k.mesh.rotation.y = k.heading + k.visualDriftAngle;
+
+            // 배기 불꽃 파티클 생성 (장착한 불꽃 이펙트 반영)
+            k.flameTimer -= dt;
+            if (k.flameTimer <= 0 && Math.abs(k.speed) > 6) {
+                const backVec = new THREE.Vector3(Math.sin(k.heading + k.visualDriftAngle), 0, Math.cos(k.heading + k.visualDriftAngle));
+                const rightVec = new THREE.Vector3(backVec.z, 0, -backVec.x);
+                const exhaustL = k.pos.clone().addScaledVector(backVec, -2.05).addScaledVector(rightVec, -0.5);
+                exhaustL.y = 0.72;
+                const exhaustR = k.pos.clone().addScaledVector(backVec, -2.05).addScaledVector(rightVec, 0.5);
+                exhaustR.y = 0.72;
+
+                if (k.flameData.id !== 'none' || isBoosting || k.isDrifting) {
+                    spawnFlameParticle(exhaustL, backVec, k.flameData, isBoosting, k.isDrifting);
+                    spawnFlameParticle(exhaustR, backVec, k.flameData, isBoosting, k.isDrifting);
+                }
+                k.flameTimer = isBoosting ? 0.025 : 0.055;
+            }
+        }
+
+        function updateAIKarts(dt) {
+            const n = currentTrack.samplesCount;
+            aiKarts.forEach(ai => {
+                if (ai.finished) return;
+
+                ai.lateralTimer -= dt;
+                if (ai.lateralTimer <= 0) {
+                    ai.lateralTarget = (Math.random() - 0.5) * (currentTrack.halfW * 1.1);
+                    ai.lateralTimer = 2 + Math.random() * 2.5;
+                }
+
+                // 목표 지점: 현재 인덱스보다 7칸 앞
+                const targetIdx = (ai.trackIndex + 7) % n;
+                const targetSample = currentTrack.samples[targetIdx];
+                const targetPos = targetSample.pos.clone().addScaledVector(targetSample.right, ai.lateralTarget);
+
+                const toTarget = targetPos.clone().sub(ai.pos);
+                const desiredHeading = Math.atan2(toTarget.x, toTarget.z);
+                let angleDiff = desiredHeading - ai.heading;
+                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                ai.heading += Math.max(-2.6, Math.min(2.6, angleDiff * 4.5)) * dt;
+
+                // 급커브 시 약간 감속
+                const cornerFactor = Math.max(0.76, 1 - Math.abs(angleDiff) * 0.45);
+                const targetSpeed = ai.baseMaxSpeed * cornerFactor;
+                ai.speed = THREE.MathUtils.lerp(ai.speed, targetSpeed, dt * 2.5);
+
+                const moveDir = new THREE.Vector3(Math.sin(ai.heading), 0, Math.cos(ai.heading));
+                ai.pos.addScaledVector(moveDir, ai.speed * dt);
+
+                const nearest = findNearestTrackSample(ai.pos, ai.trackIndex);
+                const prevIdx = ai.trackIndex;
+                ai.trackIndex = nearest.index;
+
+                const progress = ai.trackIndex / n;
+                if (progress > 0.4 && progress < 0.65) ai.passedHalfway = true;
+                if (ai.passedHalfway && prevIdx > n * 0.85 && ai.trackIndex < n * 0.15) {
+                    ai.passedHalfway = false;
+                    if (ai.lap >= gameState.totalLaps) {
+                        ai.finished = true;
+                        ai.finishTime = gameState.raceTime;
+                    } else {
+                        ai.lap++;
+                    }
+                }
+
+                ai.mesh.position.copy(ai.pos);
+                ai.mesh.rotation.y = ai.heading;
+            });
+        }
+
+        // 사용자 카트 기준 뒤에서 45도 각도로 내려다보는 카메라
+        function updateCamera45Deg(instant = false) {
+            if (!playerKart) return;
+            const k = playerKart;
+            const camAngle = k.heading + camControl.yawOffset;
+
+            // 뒤로 15, 위로 15 => 정확히 45도 각도로 내려다보는 쿼터백뷰!
+            const distBack = 15.5 + (k.boostTimer > 0 ? 2.2 : 0);
+            const heightUp = 15.5;
+
+            const desiredPos = new THREE.Vector3(
+                k.pos.x - Math.sin(camAngle) * distBack,
+                k.pos.y + heightUp,
+                k.pos.z - Math.cos(camAngle) * distBack
+            );
+            const lookTarget = new THREE.Vector3(
+                k.pos.x + Math.sin(k.heading) * 3.5,
+                k.pos.y + 1.0,
+                k.pos.z + Math.cos(k.heading) * 3.5
+            );
+
+            if (instant) {
+                camera.position.copy(desiredPos);
+            } else {
+                camera.position.lerp(desiredPos, 0.14);
+            }
+            camera.lookAt(lookTarget);
+        }
+
+        function getPlayerRank() {
+            const pScore = playerKart.lap * 1000 + playerKart.trackIndex;
+            let rank = 1;
+            aiKarts.forEach(ai => {
+                const aScore = (ai.finished ? 99999 - ai.finishTime : ai.lap * 1000 + ai.trackIndex);
+                if (aScore > pScore) rank++;
+            });
+            return rank;
+        }
+
+        function updateHUD() {
+            if (!playerKart) return;
+            const k = playerKart;
+            document.getElementById('hud-lap').textContent = `${k.lap} / ${gameState.totalLaps}`;
+            document.getElementById('hud-time').textContent = formatTime(gameState.raceTime);
+            document.getElementById('hud-speed').textContent = Math.round(Math.abs(k.speed) * 3.8);
+
+            if (gameState.mode === 'race') {
+                const rank = getPlayerRank();
+                const suffix = ['st', 'nd', 'rd', 'th'][rank - 1] || 'th';
+                document.getElementById('hud-rank').textContent = `${rank}${suffix}`;
+            }
+
+            // 드리프트 게이지 & 부스터 슬롯
+            const pct = Math.min(100, Math.round(k.driftGauge));
+            document.getElementById('hud-gauge-pct').textContent = `${pct}%`;
+            document.getElementById('hud-gauge-bar').style.width = `${pct}%`;
+
+            [1, 2].forEach(slot => {
+                const el = document.getElementById(`boost-slot-${slot}`);
+                if (k.boostCount >= slot) {
+                    el.classList.remove('opacity-40', 'border-slate-600');
+                    el.classList.add('opacity-100', 'border-sky-400', 'bg-sky-500/30', 'shadow-md');
+                } else {
+                    el.classList.add('opacity-40', 'border-slate-600');
+                    el.classList.remove('opacity-100', 'border-sky-400', 'bg-sky-500/30', 'shadow-md');
+                }
+            });
+
+            drawMinimap();
+        }
+
+        function drawMinimap() {
+            const canvas = document.getElementById('minimap-canvas');
+            if (!canvas || !currentTrack) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const { minX, maxX, minZ, maxZ } = currentTrack.bounds;
+            const pad = 14;
+            const spanX = Math.max(1, maxX - minX);
+            const spanZ = Math.max(1, maxZ - minZ);
+            const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+            const offsetX = (w - spanX * scale) / 2;
+            const offsetY = (h - spanZ * scale) / 2;
+
+            const mapPt = (p) => [
+                offsetX + (p.x - minX) * scale,
+                offsetY + (p.z - minZ) * scale
+            ];
+
+            // 트랙 라인
+            ctx.beginPath();
+            currentTrack.samples.forEach((s, idx) => {
+                const [x, y] = mapPt(s.pos);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            // AI 점
+            aiKarts.forEach(ai => {
+                const [x, y] = mapPt(ai.pos);
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fill();
+            });
+
+            // 플레이어 점
+            if (playerKart) {
+                const [x, y] = mapPt(playerKart.pos);
+                ctx.beginPath();
+                ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+        }
+
+        function onPlayerFinish() {
+            gameState.phase = 'finished';
+            soundEngine.playFinish();
+            document.getElementById('boost-overlay').classList.remove('active');
+
+            const mapConfig = currentTrack.config;
+            const finishTime = playerKart.finishTime;
+            let earnedGold = 0;
+
+            const rankInfoEl = document.getElementById('result-rank-info');
+            if (gameState.mode === 'race') {
+                const rank = getPlayerRank();
+                const multi = [1.0, 0.7, 0.45, 0.25][rank - 1] || 0.25;
+                earnedGold = Math.round(mapConfig.rewardBase * multi);
+                document.getElementById('result-trophy').textContent = rank === 1 ? '🏆' : (rank === 2 ? '🥈' : '🥉');
+                document.getElementById('result-title').textContent = `${rank}등 완주!`;
+                document.getElementById('result-subtitle').textContent = `${mapConfig.name} (${mapConfig.difficulty}) · 3랩 스피드전`;
+                rankInfoEl.classList.add('hidden');
+            } else {
+                // 타임어택 순위표 등록 & 비교
+                const board = leaderboardsDB[mapConfig.id];
+                const existingIdx = board.findIndex(r => r.name === currentUserId);
+                if (existingIdx >= 0) {
+                    if (finishTime < board[existingIdx].time) {
+                        board[existingIdx].time = Number(finishTime.toFixed(2));
+                    }
+                } else {
+                    board.push({ name: currentUserId, time: Number(finishTime.toFixed(2)) });
+                }
+                board.sort((a, b) => a.time - b.time);
+                saveLeaderboards();
+
+                const myRank = board.findIndex(r => r.name === currentUserId) + 1;
+                earnedGold = Math.round(mapConfig.rewardBase * (myRank === 1 ? 1.15 : (myRank <= 3 ? 0.85 : 0.6)));
+
+                document.getElementById('result-trophy').textContent = '⏱️';
+                document.getElementById('result-title').textContent = `타임어택 ${myRank}위!`;
+                document.getElementById('result-subtitle').textContent = `${mapConfig.name} (${mapConfig.difficulty}) · 3랩 완주`;
+                rankInfoEl.classList.remove('hidden');
+                const top1 = board[0];
+                document.getElementById('result-rank-summary').innerHTML =
+                    `전체 <b>${board.length}명</b> 중 <b class="text-amber-300">${myRank}위</b> 기록! (1위 ${top1.name}: ${formatTime(top1.time)})`;
+            }
+
+            // 골드 지급
+            currentUser.gold += earnedGold;
+            saveUsers();
+            updateHomeHeader();
+
+            document.getElementById('result-time').textContent = formatTime(finishTime);
+            document.getElementById('result-gold').textContent = `+${earnedGold} G`;
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function returnToHome() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            gameState.phase = 'home';
+            document.getElementById('boost-overlay').classList.remove('active');
+            document.getElementById('race-hud').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            document.getElementById('home-screen').classList.remove('hidden');
+
+            clearWorld();
+            worldGroup.visible = false;
+            showcaseGroup.visible = true;
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.Fog(0x0f172a, 30, 120);
+            refreshShowcaseKart();
+            updateHomeHeader();
+        }
+
+        // =========================================================================
+        // 8. 메인 애니메이션 루프
+        // =========================================================================
+        let lastFrameTime = performance.now();
+        let showcaseFlameTimer = 0;
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            if (gameState.phase === 'home' || gameState.phase === 'auth') {
+                // 홈/로그인 화면: 3D 쇼케이스 카트 회전 & 장착 불꽃 프리뷰
+                if (showcaseKart) {
+                    showcaseKart.rotation.y += dt * 0.7;
+                    showcaseFlameTimer -= dt;
+                    if (showcaseFlameTimer <= 0 && currentUser) {
+                        const flame = FLAMES.find(f => f.id === currentUser.equippedFlame) || FLAMES[0];
+                        if (flame.id !== 'none') {
+                            const angle = showcaseKart.rotation.y;
+                            const fwd = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+                            const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+                            const pL = fwd.clone().multiplyScalar(-2.05).addScaledVector(right, -0.5);
+                            pL.y = 0.72;
+                            const pR = fwd.clone().multiplyScalar(-2.05).addScaledVector(right, 0.5);
+                            pR.y = 0.72;
+                            spawnFlameParticle(pL, fwd, flame, false, false);
+                            spawnFlameParticle(pR, fwd, flame, false, false);
+                        }
+                        showcaseFlameTimer = 0.08;
+                    }
+                }
+                camera.position.set(0, 4.4, 8.8);
+                camera.lookAt(0, 0.9, 0);
+                updateFlameParticles(dt);
+            } else if (gameState.phase === 'countdown') {
+                updateCamera45Deg(false);
+                updateHUD();
+            } else if (gameState.phase === 'racing') {
+                gameState.raceTime += dt;
+                updatePlayerKart(dt);
+                updateAIKarts(dt);
+                updateFlameParticles(dt);
+                updateCamera45Deg(false);
+                updateHUD();
+            } else if (gameState.phase === 'finished') {
+                updateAIKarts(dt);
+                updateFlameParticles(dt);
+                if (playerKart) {
+                    camControl.yawOffset += dt * 0.4;
+                    updateCamera45Deg(false);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // =========================================================================
+        // 9. UI 바인딩 (로그인/회원가입, 홈, 상점, 나의 카트, 설정, 순위표)
+        // =========================================================================
+        let authMode = 'login';
+
+        function setupAuthUI() {
+            const tabLogin = document.getElementById('tab-login');
+            const tabSignup = document.getElementById('tab-signup');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const bonusInfo = document.getElementById('signup-bonus-info');
+
+            const setMode = (mode) => {
+                authMode = mode;
+                if (mode === 'login') {
+                    tabLogin.className = 'py-2.5 rounded-xl font-bold text-sm transition bg-sky-500 text-white shadow';
+                    tabSignup.className = 'py-2.5 rounded-xl font-bold text-sm transition text-slate-400 hover:text-white';
+                    submitBtn.textContent = '로그인하여 시작하기';
+                    bonusInfo.classList.add('hidden');
+                } else {
+                    tabSignup.className = 'py-2.5 rounded-xl font-bold text-sm transition bg-emerald-500 text-white shadow';
+                    tabLogin.className = 'py-2.5 rounded-xl font-bold text-sm transition text-slate-400 hover:text-white';
+                    submitBtn.textContent = '회원가입하고 500G 받기';
+                    bonusInfo.classList.remove('hidden');
+                }
+            };
+
+            tabLogin.addEventListener('click', () => setMode('login'));
+            tabSignup.addEventListener('click', () => setMode('signup'));
+
+            document.getElementById('auth-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                soundEngine.init();
+                const id = document.getElementById('auth-id').value.trim();
+                const pw = document.getElementById('auth-pw').value.trim();
+
+                if (id.length < 2) {
+                    showToast('아이디는 2자 이상 입력해 주세요.', 'error');
+                    return;
+                }
+                if (pw.length < 4) {
+                    showToast('비밀번호는 4자 이상 입력해 주세요.', 'error');
+                    return;
+                }
+
+                if (authMode === 'signup') {
+                    if (usersDB[id]) {
+                        showToast('이미 존재하는 아이디입니다.', 'error');
+                        return;
+                    }
+                    usersDB[id] = {
+                        password: pw,
+                        gold: 500,
+                        ownedSkins: ['classic_blue'],
+                        equippedSkin: 'classic_blue',
+                        ownedFlames: ['none'],
+                        equippedFlame: 'none',
+                        volume: 0.7
+                    };
+                    saveUsers();
+                    showToast(`환영합니다, ${id}님! 500G가 지급되었습니다.`, 'success');
+                    loginUser(id);
+                } else {
+                    if (!usersDB[id] || usersDB[id].password !== pw) {
+                        showToast('아이디 또는 비밀번호가 올바르지 않습니다.', 'error');
+                        return;
+                    }
+                    showToast(`${id}님, 반갑습니다!`, 'success');
+                    loginUser(id);
+                }
+            });
+        }
+
+        function loginUser(id) {
+            currentUserId = id;
+            currentUser = usersDB[id];
+            soundEngine.setVolume(currentUser.volume ?? 0.7);
+            document.getElementById('settings-volume-slider').value = Math.round(gameState.volume * 100);
+            document.getElementById('settings-volume-val').textContent = `${Math.round(gameState.volume * 100)}%`;
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            returnToHome();
+            renderMapList();
+        }
+
+        function updateHomeHeader() {
+            if (!currentUser) return;
+            document.getElementById('home-username').textContent = currentUserId;
+            document.getElementById('home-gold').textContent = `${currentUser.gold.toLocaleString()} G`;
+            document.getElementById('shop-gold-display').textContent = `${currentUser.gold.toLocaleString()} G`;
+
+            const skin = SKINS.find(s => s.id === currentUser.equippedSkin) || SKINS[0];
+            const flame = FLAMES.find(f => f.id === currentUser.equippedFlame) || FLAMES[0];
+            document.getElementById('home-equipped-skin').textContent = skin.name;
+            document.getElementById('home-equipped-flame').textContent = flame.name;
+        }
+
+        function renderMapList() {
+            const list = document.getElementById('map-list');
+            list.innerHTML = '';
+            MAPS.forEach(m => {
+                const selected = m.id === gameState.selectedMapId;
+                const card = document.createElement('button');
+                card.className = `w-full text-left p-3 rounded-2xl border transition flex flex-col gap-1 ${
+                    selected
+                        ? 'bg-sky-500/20 border-sky-400 shadow-lg shadow-sky-500/15'
+                        : 'bg-slate-800/75 border-white/10 hover:border-white/30'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-sm text-white">${m.name}</span>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${m.diffColor}">${m.difficulty}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-snug">${m.desc}</p>
+                    <div class="text-[11px] text-amber-300 font-bold mt-0.5">🪙 1등 보상 ${m.rewardBase}G</div>
+                `;
+                card.addEventListener('click', () => {
+                    gameState.selectedMapId = m.id;
+                    renderMapList();
+                });
+                list.appendChild(card);
+            });
+        }
+
+        function renderShop() {
+            updateHomeHeader();
+            const grid = document.getElementById('shop-items-grid');
+            grid.innerHTML = '';
+            const items = gameState.shopTab === 'skins' ? SKINS : FLAMES;
+            const ownedList = gameState.shopTab === 'skins' ? currentUser.ownedSkins : currentUser.ownedFlames;
+
+            items.forEach(item => {
+                const owned = ownedList.includes(item.id);
+                const card = document.createElement('div');
+                card.className = 'bg-slate-800/80 border border-white/10 rounded-2xl p-4 flex flex-col justify-between gap-3';
+                const iconHtml = gameState.shopTab === 'skins'
+                    ? `<div class="w-10 h-10 rounded-xl border-2 border-white/30 shadow" style="background:${item.badge}"></div>`
+                    : `<div class="w-10 h-10 rounded-xl bg-slate-900 border border-white/20 flex items-center justify-center text-xl">${item.badge}</div>`;
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        ${iconHtml}
+                        <div class="flex-1">
+                            <div class="font-bold text-sm text-white">${item.name}</div>
+                            <p class="text-xs text-slate-400 mt-0.5">${item.desc}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                        <span class="font-racing text-sm font-bold text-amber-300">${item.price === 0 ? '무료' : item.price + ' G'}</span>
+                        <button class="buy-btn game-btn px-4 py-1.5 rounded-xl text-xs font-bold ${
+                            owned ? 'bg-slate-700 text-slate-400 cursor-default' : 'bg-emerald-500 hover:bg-emerald-400 text-white'
+                        }" ${owned ? 'disabled' : ''}>
+                            ${owned ? '보유중' : '구매하기'}
+                        </button>
+                    </div>
+                `;
+
+                if (!owned) {
+                    card.querySelector('.buy-btn').addEventListener('click', () => {
+                        if (currentUser.gold < item.price) {
+                            showToast('골드가 부족합니다! 레이스를 달려 골드를 모아보세요.', 'error');
+                            return;
+                        }
+                        currentUser.gold -= item.price;
+                        ownedList.push(item.id);
+                        saveUsers();
+                        showToast(`'${item.name}' 구매 완료! 나의 카트에서 장착할 수 있습니다.`, 'success');
+                        renderShop();
+                    });
+                }
+                grid.appendChild(card);
+            });
+        }
+
+        function renderGarage() {
+            const grid = document.getElementById('garage-items-grid');
+            grid.innerHTML = '';
+            const items = gameState.garageTab === 'skins' ? SKINS : FLAMES;
+            const ownedList = gameState.garageTab === 'skins' ? currentUser.ownedSkins : currentUser.ownedFlames;
+            const equippedId = gameState.garageTab === 'skins' ? currentUser.equippedSkin : currentUser.equippedFlame;
+
+            items.filter(i => ownedList.includes(i.id)).forEach(item => {
+                const isEquipped = item.id === equippedId;
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
+                    isEquipped ? 'bg-sky-500/20 border-sky-400' : 'bg-slate-800/80 border-white/10'
+                }`;
+                const iconHtml = gameState.garageTab === 'skins'
+                    ? `<div class="w-10 h-10 rounded-xl border-2 border-white/30 shadow" style="background:${item.badge}"></div>`
+                    : `<div class="w-10 h-10 rounded-xl bg-slate-900 border border-white/20 flex items-center justify-center text-xl">${item.badge}</div>`;
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        ${iconHtml}
+                        <div>
+                            <div class="font-bold text-sm text-white">${item.name}</div>
+                            <p class="text-xs text-slate-400 mt-0.5">${item.desc}</p>
+                        </div>
+                    </div>
+                    <button class="equip-btn game-btn w-full py-2 rounded-xl text-xs font-bold ${
+                        isEquipped ? 'bg-sky-500 text-white' : 'bg-slate-700 hover:bg-sky-600 text-slate-200'
+                    }">
+                        ${isEquipped ? '✓ 장착중' : '장착하기'}
+                    </button>
+                `;
+
+                card.querySelector('.equip-btn').addEventListener('click', () => {
+                    if (gameState.garageTab === 'skins') currentUser.equippedSkin = item.id;
+                    else currentUser.equippedFlame = item.id;
+                    saveUsers();
+                    refreshShowcaseKart();
+                    updateHomeHeader();
+                    renderGarage();
+                    showToast(`'${item.name}' 장착 완료!`, 'success');
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        function renderLeaderboard() {
+            const tabs = document.getElementById('lb-map-tabs');
+            tabs.innerHTML = '';
+            MAPS.forEach(m => {
+                const btn = document.createElement('button');
+                const active = m.id === gameState.lbMapId;
+                btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+                    active ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                }`;
+                btn.textContent = m.name;
+                btn.addEventListener('click', () => {
+                    gameState.lbMapId = m.id;
+                    renderLeaderboard();
+                });
+                tabs.appendChild(btn);
+            });
+
+            const list = document.getElementById('lb-list');
+            list.innerHTML = '';
+            const records = leaderboardsDB[gameState.lbMapId] || [];
+            records.forEach((rec, idx) => {
+                const isMe = rec.name === currentUserId;
+                const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}위`));
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-4 py-3 rounded-2xl border ${
+                    isMe ? 'bg-sky-500/20 border-sky-400' : 'bg-slate-800/80 border-white/10'
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 text-center font-bold text-sm">${medal}</span>
+                        <span class="font-bold text-sm ${isMe ? 'text-sky-300' : 'text-white'}">${rec.name} ${isMe ? '(나)' : ''}</span>
+                    </div>
+                    <span class="font-racing text-sm font-bold text-amber-300">${formatTime(rec.time)}</span>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function setupHomeAndModalEvents() {
+            // 게임 모드 전환
+            const raceBtn = document.getElementById('mode-race-btn');
+            const timeBtn = document.getElementById('mode-time-btn');
+            const modeBadge = document.getElementById('mode-desc-badge');
+
+            raceBtn.addEventListener('click', () => {
+                gameState.mode = 'race';
+                raceBtn.className = 'game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-gradient-to-r from-sky-500 to-blue-600 text-white border-sky-300/50 shadow-md';
+                timeBtn.className = 'game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-slate-800/90 text-slate-300 border-slate-700 hover:text-white';
+                modeBadge.textContent = 'AI와 3바퀴 선착순 대결';
+            });
+            timeBtn.addEventListener('click', () => {
+                gameState.mode = 'timeattack';
+                timeBtn.className = 'game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-gradient-to-r from-amber-500 to-orange-600 text-white border-amber-300/50 shadow-md';
+                raceBtn.className = 'game-btn py-2.5 px-3 rounded-2xl font-bold text-xs sm:text-sm border transition bg-slate-800/90 text-slate-300 border-slate-700 hover:text-white';
+                modeBadge.textContent = '3바퀴 최단 완주 시간 경쟁';
+            });
+
+            // 레이스 시작 / 나가기 / 다시하기
+            document.getElementById('btn-start-game').addEventListener('click', startRace);
+            document.getElementById('btn-exit-race').addEventListener('click', returnToHome);
+            document.getElementById('btn-result-home').addEventListener('click', returnToHome);
+            document.getElementById('btn-result-retry').addEventListener('click', startRace);
+            document.getElementById('btn-reset-cam').addEventListener('click', () => {
+                camControl.yawOffset = 0;
+                showToast('🎥 기본 45° 쿼터백뷰로 복귀했습니다.', 'info');
+            });
+
+            // 로그아웃
+            document.getElementById('btn-logout').addEventListener('click', () => {
+                currentUserId = null;
+                currentUser = null;
+                gameState.phase = 'auth';
+                document.getElementById('home-screen').classList.add('hidden');
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('auth-pw').value = '';
+                showToast('로그아웃 되었습니다.', 'info');
+            });
+
+            // 모달 열기
+            document.getElementById('btn-open-settings').addEventListener('click', () => {
+                document.getElementById('settings-new-id').value = '';
+                document.getElementById('settings-new-pw').value = '';
+                document.getElementById('settings-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-open-shop').addEventListener('click', () => {
+                renderShop();
+                document.getElementById('shop-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-open-garage').addEventListener('click', () => {
+                renderGarage();
+                document.getElementById('garage-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-open-leaderboard').addEventListener('click', () => {
+                gameState.lbMapId = gameState.selectedMapId;
+                renderLeaderboard();
+                document.getElementById('leaderboard-modal').classList.remove('hidden');
+            });
+
+            // 모든 모달 닫기 버튼
+            document.querySelectorAll('.modal-close-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btn.closest('.fixed').classList.add('hidden');
+                });
+            });
+
+            // 상점 탭
+            document.getElementById('shop-tab-skins').addEventListener('click', (e) => {
+                gameState.shopTab = 'skins';
+                e.target.className = 'py-2 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow';
+                document.getElementById('shop-tab-flames').className = 'py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white';
+                renderShop();
+            });
+            document.getElementById('shop-tab-flames').addEventListener('click', (e) => {
+                gameState.shopTab = 'flames';
+                e.target.className = 'py-2 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow';
+                document.getElementById('shop-tab-skins').className = 'py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white';
+                renderShop();
+            });
+
+            // 나의 카트 탭
+            document.getElementById('garage-tab-skins').addEventListener('click', (e) => {
+                gameState.garageTab = 'skins';
+                e.target.className = 'py-2 rounded-xl font-bold text-sm bg-sky-500 text-white shadow';
+                document.getElementById('garage-tab-flames').className = 'py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white';
+                renderGarage();
+            });
+            document.getElementById('garage-tab-flames').addEventListener('click', (e) => {
+                gameState.garageTab = 'flames';
+                e.target.className = 'py-2 rounded-xl font-bold text-sm bg-sky-500 text-white shadow';
+                document.getElementById('garage-tab-skins').className = 'py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white';
+                renderGarage();
+            });
+
+            // 설정: 볼륨 슬라이더
+            const volSlider = document.getElementById('settings-volume-slider');
+            volSlider.addEventListener('input', () => {
+                const v = Number(volSlider.value);
+                document.getElementById('settings-volume-val').textContent = `${v}%`;
+                soundEngine.setVolume(v / 100);
+                if (currentUser) {
+                    currentUser.volume = v / 100;
+                    saveUsers();
+                }
+            });
+
+            // 설정: 아이디 / 비밀번호 변경
+            document.getElementById('btn-save-account').addEventListener('click', () => {
+                const newId = document.getElementById('settings-new-id').value.trim();
+                const newPw = document.getElementById('settings-new-pw').value.trim();
+
+                if (!newId && !newPw) {
+                    showToast('변경할 아이디 또는 비밀번호를 입력해 주세요.', 'warn');
+                    return;
+                }
+                if (newPw && newPw.length < 4) {
+                    showToast('새 비밀번호는 4자 이상이어야 합니다.', 'error');
+                    return;
+                }
+                if (newId) {
+                    if (newId.length < 2) {
+                        showToast('새 아이디는 2자 이상이어야 합니다.', 'error');
+                        return;
+                    }
+                    if (newId !== currentUserId && usersDB[newId]) {
+                        showToast('이미 사용 중인 아이디입니다.', 'error');
+                        return;
+                    }
+                    if (newId !== currentUserId) {
+                        // 기존 순위표 이름도 함께 갱신
+                        Object.values(leaderboardsDB).forEach(board => {
+                            board.forEach(r => { if (r.name === currentUserId) r.name = newId; });
+                        });
+                        saveLeaderboards();
+                        usersDB[newId] = currentUser;
+                        delete usersDB[currentUserId];
+                        currentUserId = newId;
+                    }
+                }
+                if (newPw) {
+                    currentUser.password = newPw;
+                }
+                saveUsers();
+                updateHomeHeader();
+                document.getElementById('settings-modal').classList.add('hidden');
+                showToast('계정 정보가 성공적으로 수정되었습니다!', 'success');
+            });
+
+            // 키보드 주행 조작 (W/S: 속도 증가·감소, A/D: 좌우 방향 조작, Shift/Z: 드리프트, Space/Ctrl: 부스터)
+            const handleKey = (e, pressed) => {
+                if (gameState.phase !== 'racing' && gameState.phase !== 'countdown') return;
+                switch (e.code) {
+                    case 'KeyW': keys.up = pressed; break;
+                    case 'KeyS': keys.down = pressed; break;
+                    case 'KeyA': keys.left = pressed; break;
+                    case 'KeyD': keys.right = pressed; break;
+                    case 'ShiftLeft': case 'ShiftRight': case 'KeyZ': keys.drift = pressed; break;
+                    case 'Space': case 'ControlLeft': case 'ControlRight':
+                        if (pressed) keys.boost = true;
+                        e.preventDefault();
+                        break;
+                }
+            };
+            window.addEventListener('keydown', e => handleKey(e, true));
+            window.addEventListener('keyup', e => handleKey(e, false));
+
+            // 모바일 터치 버튼 바인딩
+            const bindTouch = (id, keyName, isTrigger = false) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const onStart = (e) => { e.preventDefault(); keys[keyName] = true; };
+                const onEnd = (e) => { e.preventDefault(); if (!isTrigger) keys[keyName] = false; };
+                el.addEventListener('touchstart', onStart, { passive: false });
+                el.addEventListener('touchend', onEnd, { passive: false });
+                el.addEventListener('mousedown', onStart);
+                el.addEventListener('mouseup', onEnd);
+                el.addEventListener('mouseleave', onEnd);
+            };
+            bindTouch('touch-left', 'left');
+            bindTouch('touch-right', 'right');
+            bindTouch('touch-gas', 'up');
+            bindTouch('touch-brake', 'down');
+            bindTouch('touch-drift', 'drift');
+            bindTouch('touch-boost', 'boost', true);
+        }
+
+        // =========================================================================
+        // 10. 초기화 (window.onload)
+        // =========================================================================
+        window.onload = function () {
+            initThree();
+            setupAuthUI();
+            setupHomeAndModalEvents();
+            requestAnimationFrame(animate);
+        };
+    })();
+    </script>
+</body>
+</html>

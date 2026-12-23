@@ -1,0 +1,159 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gravity Master · 새우깡 팡팡</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090c1b;color:#f7f6ff;font:15px Arial,'Noto Sans KR',sans-serif;min-height:100vh;display:grid;place-items:center}main{width:min(94vw,840px);margin:18px auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:14px;font:bold 14px monospace;letter-spacing:2px}header b{color:#c3ff70}button{border:1px solid #38415e;border-radius:12px;background:#191f37;color:white;cursor:pointer;padding:11px 16px;font:inherit;font-weight:bold;touch-action:manipulation}button:hover{border-color:#c3ff70}#arena{position:relative;border-radius:24px;overflow:hidden;border:1px solid #434b72;isolation:isolate}canvas{display:block;width:100%;touch-action:none}#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:clamp(6px,1.7vw,18px);background:radial-gradient(ellipse,#11152ed9,transparent 72%)}h1{font:1000 italic clamp(36px,10vw,98px)/.86 Arial,sans-serif;letter-spacing:-.065em;margin:0;text-shadow:0 5px #4931a1}em{color:#c3ff70}#badge{font:bold 13px monospace;color:#c5caff;letter-spacing:3px}#hint{font-size:clamp(12px,2vw,17px);line-height:1.6;max-width:90%;word-break:keep-all}#play{background:#c3ff70;color:#172009;border-color:#c3ff70}#menu button{padding:clamp(9px,1.6vw,17px) clamp(11px,3vw,32px);font-size:clamp(12px,2vw,17px)}[hidden]{display:none!important}nav{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0}nav button{font-size:14px;position:relative;padding:12px 0}nav button.active{color:var(--c);border-color:var(--c);background:#222944}svg{vertical-align:middle}nav svg{display:block;margin:0 auto 7px}small{position:absolute;left:9px;top:7px;color:#9faace;font:12px monospace}footer{font-size:13px;color:#adb8dc;line-height:1.6}#tools button{font-size:13px;padding:8px 11px}#tools{display:flex;gap:6px}@media(max-width:560px){nav button{font-size:12px}small{display:none}footer{display:block;font-size:12px}#best{display:block;margin-top:6px}header{font-size:12px;letter-spacing:1px}#badge{font-size:10px}#arena{border-radius:15px}nav{gap:4px}}
+</style>
+<main><header><b>✦ GRAVITY MASTER</b><div id="tools"><button id="sound">소리 켬</button><button id="home" hidden>처음으로</button></div></header>
+<div id="arena"><canvas width="640" height="480" id="game"></canvas>
+<section id="menu"><div id="badge">새우깡 팡팡 · 30 SEC</div><h1 id="title">GRAVITY<br><em>MASTER</em></h1>
+<div id="hint">터치나 마우스로 새우깡 +1점 · 폭탄 −1점</div><div class="row"><button id="play">▶ 바로 시작</button><button id="cam">웹캠 시작</button></div></section></div>
+<div id="camBar" hidden style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:8px;font-size:13px"><span id="statusText">손 찾는 중</span><button id="lock">검지 고정</button></div><nav id="pad"></nav><footer><span id="guide">화면에서 손가락이나 마우스를 움직이고, 기술 버튼 또는 숫자 1~5로 기술을 선택해.</span><strong id="best"></strong></footer></main>
+<video hidden muted playsinline id="video"></video>
+<noscript>이 화면에서는 게임을 실행할 수 없어. Safari나 Chrome에서 게임 링크를 열어 줘.</noscript>
+<script>
+(function(){
+'use strict';
+// 게임 설정과 다섯 가지 기술
+const GAME_TIME=30,SPAWN=.8,SPEED=107,BAD=.25,GOOD=1,CD=6;
+const $=id=>document.getElementById(id),cv=$('game'),g=cv.getContext('2d'),v=$('video'),tau=Math.PI*2;
+const names=['잡기','밀어내기','끌어당기기','시간 감속','블랙홀'],colors=['#c3ff70','#ff787d','#64d9ff','#ffda67','#d09aff'];
+const tips=['검지 끝으로 새우깡을 잡아 봐.','브이로 주변 물체를 밀어내. 폭탄을 피할 때 유용해.','주먹으로 물체를 끌어당겨. 폭탄도 따라와!','손을 펴면 낙하 속도가 35%로 줄어들어. 제한 시간은 계속 흘러.','엄지와 검지를 맞대면 2초간 흡수해. 폭탄도 감점되니 조심해!'];
+let state='menu',camera=false,mode=0,x=320,y=335,seen=0,items=[],fx=[],score=0,record=0,left=30,spawn=0,cd=0,hole=null,sound=true,audio,stream,hands,session=0,last=0,ready=0;
+try{record=Number(localStorage.gravityBest)||0}catch{}
+function best(){$('best').textContent='최고 '+record+'점'}best()
+function beep(f){if(!sound||!audio)return;let a=audio.createOscillator(),b=audio.createGain();a.frequency.value=f;b.gain.value=.08;b.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.16);a.connect(b).connect(audio.destination);a.start();a.stop(audio.currentTime+.17)}
+$('sound').onclick=()=>{$('sound').textContent=(sound=!sound)?'소리 켬':'소리 끔'}
+// 손 모양을 나타내는 기호
+const icons=['M12 19V5a2 2 0 014 0v9h6q6 0 5 6l-2 9H12L5 19q-1-5 4-3Z','M12 17L7 6q1-5 4-2l5 10 4-11q4-2 4 2l-3 11q9-1 5 9l-3 4H12L5 19q0-5 4-2l5 4','M6 19V10q0-5 5-3 1-5 6-2 4-2 6 2 6-1 5 6v8l-4 8H11L4 19q-1-5 5-4h9q3 4-4 5M11 7v6m6-8v7m6-5v6','M10 19L7 7q1-4 4-1l3 9V4q2-4 4 0v10l2-10q4-2 4 2l-2 10 4-7q4-1 3 3l-3 12-4 5H12L3 17q0-4 4-2Z','M14 17Q6 6 3 14q-2 7 8 8l4 7h9l5-17q-1-4-4-1l-3 6 2-12q-2-4-4 0l-3 10V4q-4-4-4 1l1 12Z'];
+icons.forEach((d,i)=>{let b=document.createElement('button');b.style.setProperty('--c',colors[i]);b.innerHTML='<small>'+(i+1)+'</small><svg width="31" height="31" viewBox="0 0 32 32"><path d="'+d+'" fill="none" stroke="'+colors[i]+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'+names[i];b.onclick=()=>{if(!camera)select(i)};$('pad').append(b)})
+function select(i){mode=i;[...$('pad').children].forEach((b,j)=>b.classList.toggle('active',j===i));$('guide').textContent=tips[i];if(i===4&&state==='run'){if(cd<=0){hole={x,y};cd=CD;beep(390)}if(!camera)select(0)}}
+window.onkeydown=e=>{if(!camera&&/^[1-5]$/.test(e.key)&&!e.repeat)select(+e.key-1);if(e.key==='Escape')reset()}
+function point(e){if(camera)return;let r=cv.getBoundingClientRect();x=(e.clientX-r.left)*640/r.width;y=(e.clientY-r.top)*480/r.height}
+cv.onpointermove=cv.onpointerdown=point;
+function stop(){session++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;camera=false;seen=0;$('camBar').hidden=true;marks=null}
+function reset(msg){stop();state='menu';$('menu').hidden=false;$('home').hidden=true;$('badge').textContent='새우깡 팡팡 · 30 SEC';$('title').innerHTML='GRAVITY<br><em>MASTER</em>';$('hint').textContent=msg||'터치나 마우스로 새우깡 +1점 · 폭탄 −1점';$('play').textContent='▶ 바로 시작';$('cam').disabled=false;select(0)}
+$('home').onclick=()=>reset()
+function start(web){state=web?'ready':'run';ready=0;items=[];fx=[];score=cd=spawn=0;hole=null;left=GAME_TIME;x=320;y=335;$('menu').hidden=true;$('home').hidden=false;select(0)}
+function unlock(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}}
+$('play').onclick=()=>{unlock();stop();start(false)}
+function finish(){stop();state='end';let high=score>record;record=Math.max(record,score);try{localStorage.gravityBest=record}catch{}best();$('menu').hidden=false;$('home').hidden=true;$('badge').textContent=high?'✦ 신기록 ✦':'TIME UP';$('title').innerHTML='<em>'+score+'점</em>';$('hint').textContent='최고 점수 '+record+'점 · 다시 도전할까?';$('play').textContent='▶ 다시 하기';$('cam').disabled=false;beep(610)}
+// 손바닥 크기를 기준으로 손끝 거리와 손가락 펴짐을 판정한다.
+
+let candidate=-1,count=0,since=0,marks=null,locked=false,small=false;
+const fresh=()=>seen>0&&performance.now()-seen<250;
+$('lock').onclick=()=>{
+ locked=!locked;select(0);if(locked)$('guide').textContent='검지 끝으로만 조준해. 다른 기술은 자동 판정으로 돌아가면 사용할 수 있어.';candidate=-1;count=0;
+ $('lock').textContent=locked?'자동 판정으로':'검지 고정';
+ $('lock').style.color=locked?colors[0]:'white';
+};
+// 영상 비율을 반영하고, 손의 크기와 방향에 따라 관절이 얼마나 펴졌는지 비교한다.
+function recognize(p){
+ const w=v.videoWidth||640,h=v.videoHeight||480;
+ const dist=(i,j)=>Math.hypot((p[i].x-p[j].x)*w,(p[i].y-p[j].y)*h,((p[i].z||0)-(p[j].z||0))*w*.6);
+ const palm=Math.max(dist(5,17),dist(0,9)*.83,1);
+ small=palm/h<.095;
+ const [a,b,c,d]=[8,12,16,20].map(t=>{
+ const length=dist(t-3,t-2)+dist(t-2,t-1)+dist(t-1,t);
+ return dist(t,t-3)>.83*length&&dist(t,0)>dist(t-2,0)+.09*palm
+ });
+ if(dist(4,8)<palm*(mode===4?.43:.31)&&Number(b)+Number(c)+Number(d)>=2)return 4;
+ if(a&&b&&c&&d)return 3;
+ if(a&&b&&!c&&!d)return 1;
+ if(!a&&!b&&!c&&!d&&dist(8,9)<palm*.96)return 2;
+ return a?0:-1
+}
+function track(r){
+ if(!camera)return;
+ const p=r.multiHandLandmarks?.[0],now=performance.now();
+ if(!p||p.length!==21){count=0;return}
+ let i=recognize(p);
+ if(locked)i=0;
+ const gap=now-seen;
+ if(!seen||gap>320){count=0;if(mode!==0)select(0)}
+ if(!count||candidate!==i){candidate=i;count=1;since=now}else count++;
+ // 제스처가 확정되기 전에는 조준점 기준을 바꾸지 않는다.
+ if(state==='run'&&i!==mode&&count>=2&&now-since>=(i===4?180:i<0?200:85))select(i<0?0:i);
+ const q=mode===0||mode===4?p[8]:p[9];
+ const dx=(1-q.x)*640-x,dy=q.y*480-y;
+ const weight=(!seen||gap>250)?1:Math.min(.94,.24+Math.hypot(dx,dy)/46+Math.max(0,gap-34)/220);
+ x+=dx*weight;y+=dy*weight;seen=now;marks=p;
+}
+function feedback(){
+ const valid=fresh(),wait=state==='ready',lost=!seen||performance.now()-seen>700;
+ const text=!valid?'손 찾는 중':small?'손을 조금 더 가까이':locked?'검지 고정 중':'손 인식 중 · '+names[wait?Math.max(0,candidate):mode];
+ if($('statusText').textContent!==text)$('statusText').textContent=text;
+ if(valid&&marks){
+  g.save();g.lineWidth=1.6;g.strokeStyle='#bdfdff99';g.beginPath();
+  for(const chain of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]){
+    chain.forEach((n,j)=>{const m=marks[n];g[j?'lineTo':'moveTo']((1-m.x)*640,m.y*480)})}
+  g.stroke();g.restore();
+  for(const n of [4,8,12,16,20])circle((1-marks[n].x)*640,marks[n].y*480,n===8?5:3,n===8?colors[0]:'#bdfdff')
+ }
+ if(wait||lost){
+  if(!valid){g.save();g.setLineDash([7,7]);g.strokeStyle='#c3ff70bb';g.lineWidth=2;g.strokeRect(185,63,270,311);g.restore()}
+  g.fillStyle='#090c1be6';g.fillRect(0,390,640,90);
+  label(!valid?'손목부터 손끝까지 점선 안에 보여 줘':ready>0?'그대로 잠시 유지해 줘':'손바닥을 펴거나 검지만 세워 줘',320,425,21);
+  label(wait?'손을 인식하면 시작해':'손을 찾으면 이어서 진행해',320,458,16,colors[0]);
+  if(wait){g.fillStyle=colors[0];g.fillRect(0,386,640*Math.min(1,ready/.45),4)}
+  return true
+ }
+ return false
+}
+const base='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+function load(){return new Promise((ok,no)=>{let s=document.createElement('script');s.src=base+'hands.js';s.onload=ok;s.onerror=no;document.head.append(s)})}
+$('cam').onclick=async()=>{unlock();stop();const token=session;
+let waiting=setTimeout(()=>{if(token===session&&!seen){hands=null;reset('카메라 연결이 늦어지고 있어. 바로 시작을 누르면 터치로 할 수 있어.')}},25000);$('cam').disabled=true;$('hint').textContent='카메라를 허용해 줘. 손 인식 모델을 준비하고 있어…';
+try{let feed=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960},aspectRatio:{ideal:4/3},frameRate:{ideal:30}},audio:false});
+if(token!==session){feed.getTracks().forEach(t=>t.stop());return}
+stream=feed;v.srcObject=feed;await v.play();if(token!==session)return;if(!window.Hands)await load();if(token!==session)return;
+if(!hands){hands=new Hands({locateFile:f=>base+f});hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.48,minTrackingConfidence:.52});}hands.onResults(r=>{if(token===session)track(r)})
+camera=true;start(true);candidate=-1;count=0;locked=false;marks=null;
+$('camBar').hidden=false;$('lock').textContent='검지 고정';$('lock').style.color='white';
+while(token===session){if(feed.getVideoTracks()[0].readyState==='ended')throw Error();await hands.send({image:v});clearTimeout(waiting);await new Promise(requestAnimationFrame)}
+}catch(e){if(token===session){hands=null;reset('카메라를 열 수 없어. 바로 시작을 눌러 터치로 플레이해 줘.')}}}
+// 초 단위로 속도와 위치를 갱신한다. 가까운 곳에서 힘이 발산하지 않도록 분모에 상수를 더한다.
+function step(dt,real){
+left-=real;if(left<=0){finish();return}
+cd=Math.max(0,cd-real);if(cd<=CD-2)hole=null;
+spawn-=dt;if(spawn<=0){items.push({x:28+Math.random()*584,y:-24,vx:0,vy:SPEED,bad:Math.random()<BAD});spawn+=SPAWN}
+let h=dt*(mode===3?.35:1);
+items=items.filter(o=>{
+let dx=x-o.x,dy=y-o.y,r=Math.hypot(dx,dy);
+if(mode===1||mode===2){let acc=(mode===1?-1:1)*22000000/(r*r+6000)/Math.max(1,r);o.vx+=acc*dx*h;o.vy+=acc*dy*h}
+o.vx*=Math.exp(-1.45*h);o.vy+=(SPEED*(1+.8*(1-left/GAME_TIME))-o.vy)*1.25*h;
+let swallowed=false;
+if(hole){let u=hole.x-o.x,w=hole.y-o.y;if(Math.hypot(u,w)<205){o.vx=3*u-3*w;o.vy=3*w+3*u;swallowed=Math.hypot(u,w)<24}}
+o.x+=o.vx*h;o.y+=o.vy*h;
+if(o.x<18||o.x>622){o.x=Math.max(18,Math.min(622,o.x));o.vx*=-.75}
+if(o.y< -35){o.y=-35;o.vy=Math.abs(o.vy)}
+if(swallowed||r<=(mode===1?22:45)){score+=o.bad?-1:GOOD;beep(o.bad?145:880);fx.push({x:o.x,y:o.y,t:.55,bad:o.bad});return false}
+return o.y<510})
+fx=fx.filter(f=>(f.t-=dt)>0)}
+function circle(x,y,r,col,stroke=0){g.beginPath();g.arc(x,y,r,0,tau);if(stroke){g.strokeStyle=col;g.lineWidth=stroke;g.stroke()}else{g.fillStyle=col;g.fill()}}
+function label(s,x,y,size=18,col='white'){g.fillStyle=col;g.font='bold '+size+'px Arial,sans-serif';g.textAlign='center';g.fillText(s,x,y)}
+// 직접 그린 새우와 폭탄
+function icon(x,y,bad,scale=1,rot=0){g.save();g.translate(x,y);g.rotate(rot);g.scale(scale,scale);g.lineCap='round';
+if(bad){g.strokeStyle='#ffe9a4';g.lineWidth=3;g.beginPath();g.moveTo(0,-15);g.quadraticCurveTo(0,-29,13,-23);g.stroke();label('✦',14,-16,19,'#ffb64e');circle(0,1,17,'#211a39');circle(0,1,17,'#ff778f',2);label('×',0,9,26,'#ff778f');circle(-8,-9,2,'white')}
+else{g.fillStyle='#ff694e';g.fill(new Path2D('M-6 11 Q-21 -1 -22 12 L-17 15 Q-21 24 -11 21 Z'));g.beginPath();g.arc(0,0,12,-2,1.96);g.lineWidth=14;g.strokeStyle='#ff9a59';g.stroke();for(let i of [-.6,.28,1.15]){g.beginPath();g.arc(0,0,12,i,i+.04);g.lineWidth=3;g.strokeStyle='#ffe7a6';g.moveTo(6*Math.cos(i),6*Math.sin(i));g.lineTo(18*Math.cos(i),18*Math.sin(i));g.stroke()}circle(-6,-11,10,'#ffb365');circle(-10,-13,2.2,'#352244');circle(-4,-13,2.2,'#352244');circle(-13,-9,1.5,'#ff7055')}
+g.restore()}
+let stars=Array.from({length:125},()=>[Math.random()*640,Math.random()*480,Math.random()*1.35]);
+function draw(t){
+let bg=g.createRadialGradient(350,230,20,320,230,430);bg.addColorStop(0,'#302660');bg.addColorStop(1,'#090f26');g.fillStyle=bg;g.fillRect(0,0,640,480);
+if(camera&&v.readyState>=2){g.save();g.globalAlpha=.55;g.translate(640,0);g.scale(-1,1);g.drawImage(v,0,0,640,480);g.restore()}
+for(let [a,b,r] of stars)circle(a,b,r,'#e1ecff99');
+if(state==='menu'||state==='end'){
+for(let j=0;j<3;j++){g.beginPath();g.ellipse(320,240,300+j*46,120+j*32,-.45,0,tau);g.strokeStyle='#9989ff55';g.lineWidth=1;g.stroke()}
+icon(69,188+8*Math.sin(t),false,1.8,-.4);icon(557,310+9*Math.cos(t),false,1.52,.6);icon(543,92+7*Math.sin(t),true,1.35,.48);icon(95,386+6*Math.cos(t),true,1,-.4);
+for(let [a,b] of [[131,82],[490,405],[48,298],[594,201]])label('✦',a,b,23,'#c3ff70');return}
+if(camera&&feedback())return
+for(let o of items)icon(o.x,o.y,o.bad,1,.24*Math.sin(t*4+o.x/100))
+if(hole){for(let i=0;i<50;i++){let a=t*4+i*2.4,r=21+i*2;circle(hole.x+r*Math.cos(a),hole.y+r*Math.sin(a),2,colors[4])}circle(hole.x,hole.y,26,'black');circle(hole.x,hole.y,27,colors[4],4)}
+let col=colors[mode];if(mode===1||mode===2)for(let i=0;i<3;i++){let f=(t+i/3)%1;circle(x,y,30+115*(mode===1?f:1-f),col+'87',2)}
+circle(x,y,mode===1?22:45,col+'24');circle(x,y,mode===1?22:45,col,2);circle(x,y,6,col);
+for(let f of fx){g.globalAlpha=Math.min(1,f.t*4);label(f.bad?'−1':'+1',f.x,f.y-55*(.55-f.t),26,f.bad?colors[1]:colors[0])}g.globalAlpha=1;
+g.fillStyle='#0a102ce6';g.fillRect(0,0,640,44);label('점수 '+score,62,29,21);label(names[mode],212,28,18,col);label('블랙홀 '+(cd>0?Math.ceil(cd)+'초':'준비'),395,28,17,colors[4]);label(Math.ceil(left)+'초',582,29,22,left<6?colors[1]:'white');g.fillStyle=colors[0];g.fillRect(0,42,640*left/30,2)}
+function loop(now){let delta=Math.max(0,(now-last)/1000);last=now;
+if(state==='ready'&&fresh()&&(candidate===0||candidate===3)&&count>=2){ready+=Math.min(delta,.05);if(ready>.45)state='run'}else ready=0;
+if(state==='run'&&(!camera||fresh())&&!document.hidden)step(Math.min(.05,delta),delta);
+try{draw(now/1000)}catch(e){reset("화면을 그릴 수 없어. Safari나 Chrome에서 열어 줘.");console.error(e);return}requestAnimationFrame(loop)}
+document.onvisibilitychange=()=>{last=performance.now()};requestAnimationFrame(loop)
+})();</script></html>

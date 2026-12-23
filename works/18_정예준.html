@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KBO 레전드 드래프트 게임 (1982~2026)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #fff5f5;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #fca5a5;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #ef4444;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-white text-slate-900 min-h-screen flex flex-col">
+
+    <!-- 시작 화면 (모드 선택 모달) -->
+    <div id="startModal" class="fixed inset-0 z-50 bg-red-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white border-2 border-red-600 rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl animate-pop text-center">
+            <div class="inline-flex items-center gap-2 bg-red-50 text-red-600 border border-red-200 px-3.5 py-1 rounded-full text-xs font-extrabold mb-4">
+                <span>KBO LEAGUE 1982 - 2026</span>
+                <span>•</span>
+                <span>STATIZ 스타일 가상 드래프트</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">
+                KBO <span class="text-red-600">RED & WHITE</span> 드래프트
+            </h1>
+            <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                1982년 원년부터 2026년까지의 전설, 주전, 알짜 선수들이 무작위로 등장합니다.<br class="hidden sm:inline">
+                타선 9명(지명타자 포함), 선발 5명, 불펜 5명, 마무리 1명 총 <strong>20인 로스터</strong>를 완성해 승부를 겨루세요!
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                <button type="button" onclick="startGameWithMode('ai')" class="group text-left p-5 rounded-2xl border-2 border-red-200 hover:border-red-600 bg-red-50/40 hover:bg-red-50 transition-all shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-black">1인용</span>
+                        <span class="text-red-600 font-black text-sm group-hover:translate-x-0.5 transition-transform">선택 →</span>
+                    </div>
+                    <div class="text-lg font-black text-slate-900 mb-1">P1 vs AI 대전</div>
+                    <p class="text-xs text-slate-600">AI 코치와 번갈아 가며 20명의 로스터를 구성하고 스탯으로 대결합니다.</p>
+                </button>
+
+                <button type="button" onclick="startGameWithMode('pvp')" class="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-red-600 bg-white hover:bg-red-50/50 transition-all shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-900 group-hover:bg-red-600 text-white text-xs font-black transition-colors">2인용</span>
+                        <span class="text-red-600 font-black text-sm group-hover:translate-x-0.5 transition-transform">선택 →</span>
+                    </div>
+                    <div class="text-lg font-black text-slate-900 mb-1">2인용 로컬 PvP</div>
+                    <p class="text-xs text-slate-600">두 명이 한 기기에서 P1(RED)과 P2(WHITE)가 직접 번갈아 선수를 뽑습니다.</p>
+                </button>
+            </div>
+
+            <div class="text-[11px] text-slate-400">
+                ※ 각 포지션/슬롯마다 5명의 후보가 무작위로 배정되며, 슬롯마다 선픽 순서가 P1→P2, P2→P1로 교대됩니다.
+            </div>
+        </div>
+    </div>
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-red-600 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-lg shadow">
+                    KBO
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-black text-slate-900">KBO 레전드 드래프트</h2>
+                        <span id="modeBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-red-100 text-red-700">1P vs AI</span>
+                    </div>
+                    <p id="turnBanner" class="text-xs font-bold text-red-600">현재 차례: P1 (TEAM RED)</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="autoFillRemaining()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition">
+                    남은 자리 자동완성
+                </button>
+                <button type="button" onclick="openStartModal()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-300 hover:border-red-500 hover:text-red-600 transition">
+                    모드 변경
+                </button>
+                <button type="button" onclick="resetGame()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-600 text-white hover:bg-red-700 shadow-sm transition">
+                    새 드래프트
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- 좌측: P1 (TEAM RED) 로스터 -->
+        <section class="lg:col-span-3 bg-white border-2 border-red-200 rounded-2xl p-4 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-red-100">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-red-600"></span>
+                    <h3 class="font-black text-sm text-slate-900">TEAM RED (P1)</h3>
+                </div>
+                <span id="p1Count" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-red-600 text-white">0/20</span>
+            </div>
+            <div id="p1Roster" class="space-y-1.5 max-h-[620px] overflow-y-auto custom-scroll pr-1 text-xs"></div>
+        </section>
+
+        <!-- 중앙: 포지션/슬롯 탭 및 5인 후보 풀 -->
+        <section class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div>
+                    <span class="text-[11px] font-extrabold text-red-600 uppercase tracking-wider">Draft Pool (5명 랜덤 출현)</span>
+                    <h3 id="currentSlotTitle" class="text-base sm:text-lg font-black text-slate-900">1번 타자 (CF 중견수)</h3>
+                </div>
+                <span id="currentSlotDesc" class="text-xs text-slate-500 font-medium">원하는 선수를 클릭해 지명하세요</span>
+            </div>
+
+            <!-- 포지션/투수 슬롯 탭 -->
+            <div id="positionTabs" class="flex gap-1.5 overflow-x-auto custom-scroll pb-2 mb-4 border-b border-slate-100"></div>
+
+            <!-- 후보 선수 5명 리스트 -->
+            <div id="candidateList" class="space-y-2.5 flex-1"></div>
+        </section>
+
+        <!-- 우측: P2 / AI (TEAM WHITE) 로스터 -->
+        <section class="lg:col-span-3 bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-slate-800"></span>
+                    <h3 id="p2Title" class="font-black text-sm text-slate-900">TEAM WHITE (AI)</h3>
+                </div>
+                <span id="p2Count" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-800 text-white">0/20</span>
+            </div>
+            <div id="p2Roster" class="space-y-1.5 max-h-[620px] overflow-y-auto custom-scroll pr-1 text-xs"></div>
+        </section>
+    </main>
+
+    <!-- 결과 비교 모달 -->
+    <div id="resultModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white border-2 border-red-600 rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl animate-pop max-h-[90vh] overflow-y-auto custom-scroll">
+            <div class="text-center mb-5">
+                <span class="inline-block px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-black mb-2">STATIZ 가상 시뮬레이션 결과</span>
+                <h2 id="winnerText" class="text-2xl sm:text-3xl font-black text-slate-900">TEAM RED 승리!</h2>
+                <p id="winnerSub" class="text-xs sm:text-sm text-slate-500 mt-1">20인 로스터 합산 스탯 비교</p>
+            </div>
+
+            <div id="statComparisonBox" class="space-y-3 mb-6"></div>
+
+            <div class="flex justify-center gap-3">
+                <button type="button" onclick="closeResultAndReset()" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-black hover:bg-red-700 transition">
+                    다시 드래프트하기
+                </button>
+                <button type="button" onclick="closeResultModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 transition">
+                    로스터 확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 pointer-events-none"></div>
+
+    <script>
+        // 20인 로스터 슬롯 정의 (타선 1~9번 지명타자 포함, 선발 5명, 불펜 5명, 마무리 1명)
+        const POSITIONS = [
+            { id: 'LO1', label: '1번 CF', name: '1번 타자 (중견수)', posCode: 'CF', type: 'batter', desc: '리드오프 & 중견수 수비' },
+            { id: 'LO2', label: '2번 2B', name: '2번 타자 (2루수)', posCode: '2B', type: 'batter', desc: '작전 수행 & 2루수 수비' },
+            { id: 'LO3', label: '3번 RF', name: '3번 타자 (우익수)', posCode: 'RF', type: 'batter', desc: '정교함과 장타력 & 우익수' },
+            { id: 'LO4', label: '4번 1B', name: '4번 타자 (1루수)', posCode: '1B', type: 'batter', desc: '팀의 중심 거포 & 1루수' },
+            { id: 'LO5', label: '5번 DH', name: '5번 타자 (지명타자)', posCode: 'DH', type: 'batter', desc: '강력한 클린업 & 지명타자' },
+            { id: 'LO6', label: '6번 LF', name: '6번 타자 (좌익수)', posCode: 'LF', type: 'batter', desc: '중심 타선 연결 & 좌익수' },
+            { id: 'LO7', label: '7번 3B', name: '7번 타자 (3루수)', posCode: '3B', type: 'batter', desc: '핫코너 & 3루수 수비' },
+            { id: 'LO8', label: '8번 C', name: '8번 타자 (포수)', posCode: 'C', type: 'batter', desc: '안방마님 포수 & 하위 타선' },
+            { id: 'LO9', label: '9번 SS', name: '9번 타자 (유격수)', posCode: 'SS', type: 'batter', desc: '내야 사령관 유격수' },
+            { id: 'SP1', label: '선발 1', name: '1선발 (에이스)', posCode: 'SP', type: 'starter', desc: '개막전 에이스 역할' },
+            { id: 'SP2', label: '선발 2', name: '2선발', posCode: 'SP', type: 'starter', desc: '꾸준한 이닝 소화력' },
+            { id: 'SP3', label: '선발 3', name: '3선발', posCode: 'SP', type: 'starter', desc: '로테이션 중심' },
+            { id: 'SP4', label: '선발 4', name: '4선발', posCode: 'SP', type: 'starter', desc: '안정적인 경기 운영' },
+            { id: 'SP5', label: '선발 5', name: '5선발', posCode: 'SP', type: 'starter', desc: '5선발 로테이션 자원' },
+            { id: 'RP1', label: '불펜 1', name: '불펜 1 (셋업맨)', posCode: 'RP', type: 'reliever', desc: '승부처 필승조' },
+            { id: 'RP2', label: '불펜 2', name: '불펜 2 (필승조)', posCode: 'RP', type: 'reliever', desc: '리드 지킴이' },
+            { id: 'RP3', label: '불펜 3', name: '불펜 3 (추격조/롱릴리프)', posCode: 'RP', type: 'reliever', desc: '멀티 이닝 및 허리 보강' },
+            { id: 'RP4', label: '불펜 4', name: '불펜 4 (좌완/원포인트)', posCode: 'RP', type: 'reliever', desc: '상대 좌타자 봉쇄' },
+            { id: 'RP5', label: '불펜 5', name: '불펜 5 (중간계투)', posCode: 'RP', type: 'reliever', desc: '불펜 뎁스 강화' },
+            { id: 'CP1', label: '마무리', name: '마무리 투수 (CP)', posCode: 'CP', type: 'closer', desc: '9회 경기를 닫는 클로저' }
+        ];
+
+        // 1982~2026년 타자 풀 (포지션별 실제 포지션 배정 및 알짜/중견/전설 선수 혼합)
+        const BATTER_POOL = [
+            // CF (중견수)
+            { name: '이종범', pos: 'CF', year: 1994, team: '해태', grade: 'S', war: 11.2, avg: 0.393, hr: 19, ops: 1.118 },
+            { name: '정수근', pos: 'CF', year: 1999, team: 'OB', grade: 'A', war: 6.4, avg: 0.315, hr: 9, ops: 0.852 },
+            { name: '이택근', pos: 'CF', year: 2009, team: '히어로즈', grade: 'A', war: 5.8, avg: 0.312, hr: 24, ops: 0.921 },
+            { name: '박해민', pos: 'CF', year: 2018, team: '삼성', grade: 'B', war: 4.5, avg: 0.299, hr: 7, ops: 0.785 },
+            { name: '최지훈', pos: 'CF', year: 2024, team: 'SSG', grade: 'A', war: 5.2, avg: 0.316, hr: 11, ops: 0.858 },
+            { name: '김민석', pos: 'CF', year: 2026, team: '롯데', grade: 'B', war: 3.1, avg: 0.284, hr: 6, ops: 0.742 },
+            { name: '이정후', pos: 'CF', year: 2022, team: '키움', grade: 'S', war: 9.2, avg: 0.349, hr: 23, ops: 0.996 },
+            { name: '김호근', pos: 'CF', year: 1986, team: '롯데', grade: 'B', war: 2.9, avg: 0.271, hr: 5, ops: 0.728 },
+
+            // 2B (2루수)
+            { name: '정근우', pos: '2B', year: 2009, team: 'SK', grade: 'A', war: 6.6, avg: 0.350, hr: 18, ops: 0.935 },
+            { name: '박정태', pos: '2B', year: 1992, team: '롯데', grade: 'S', war: 7.4, avg: 0.335, hr: 14, ops: 0.928 },
+            { name: '조동찬', pos: '2B', year: 2010, team: '삼성', grade: 'B', war: 3.6, avg: 0.278, hr: 13, ops: 0.774 },
+            { name: '안치홍', pos: '2B', year: 2017, team: 'KIA', grade: 'A', war: 5.7, avg: 0.316, hr: 21, ops: 0.901 },
+            { name: '신민재', pos: '2B', year: 2026, team: 'LG', grade: 'B', war: 3.5, avg: 0.292, hr: 2, ops: 0.745 },
+            { name: '오재원', pos: '2B', year: 2015, team: '두산', grade: 'B', war: 3.9, avg: 0.280, hr: 11, ops: 0.781 },
+            { name: '강기웅', pos: '2B', year: 1990, team: '삼성', grade: 'A', war: 5.3, avg: 0.310, hr: 10, ops: 0.844 },
+            { name: '김성래', pos: '2B', year: 1988, team: '삼성', grade: 'A', war: 5.5, avg: 0.288, hr: 20, ops: 0.869 },
+
+            // RF (우익수)
+            { name: '손아섭', pos: 'RF', year: 2017, team: '롯데', grade: 'A', war: 6.9, avg: 0.335, hr: 20, ops: 0.946 },
+            { name: '구자욱', pos: 'RF', year: 2024, team: '삼성', grade: 'S', war: 7.5, avg: 0.343, hr: 33, ops: 1.044 },
+            { name: '나성범', pos: 'RF', year: 2022, team: 'KIA', grade: 'A', war: 6.2, avg: 0.320, hr: 21, ops: 0.916 },
+            { name: '박한이', pos: 'RF', year: 2004, team: '삼성', grade: 'A', war: 6.0, avg: 0.308, hr: 12, ops: 0.849 },
+            { name: '유한준', pos: 'RF', year: 2015, team: '넥센', grade: 'A', war: 5.7, avg: 0.362, hr: 14, ops: 0.965 },
+            { name: '채은성', pos: 'RF', year: 2022, team: 'LG', grade: 'A', war: 4.8, avg: 0.296, hr: 12, ops: 0.818 },
+            { name: '안현민', pos: 'RF', year: 2026, team: 'KT', grade: 'A', war: 4.9, avg: 0.305, hr: 19, ops: 0.912 },
+            { name: '이진영', pos: 'RF', year: 2005, team: 'SK', grade: 'A', war: 5.4, avg: 0.305, hr: 16, ops: 0.862 },
+
+            // 1B (1루수)
+            { name: '이승엽', pos: '1B', year: 2003, team: '삼성', grade: 'S', war: 10.4, avg: 0.301, hr: 56, ops: 1.084 },
+            { name: '이대호', pos: '1B', year: 2010, team: '롯데', grade: 'S', war: 9.9, avg: 0.364, hr: 44, ops: 1.142 },
+            { name: '김태균', pos: '1B', year: 2008, team: '한화', grade: 'S', war: 7.8, avg: 0.324, hr: 31, ops: 0.996 },
+            { name: '오재일', pos: '1B', year: 2019, team: '두산', grade: 'A', war: 5.6, avg: 0.293, hr: 21, ops: 0.884 },
+            { name: '박정권', pos: '1B', year: 2010, team: 'SK', grade: 'A', war: 5.3, avg: 0.295, hr: 23, ops: 0.888 },
+            { name: '김상현', pos: '1B', year: 2009, team: 'KIA', grade: 'A', war: 6.1, avg: 0.315, hr: 36, ops: 0.992 },
+            { name: '서건창', pos: '1B', year: 2014, team: '넥센', grade: 'S', war: 8.1, avg: 0.370, hr: 7, ops: 0.941 },
+            { name: '문보경', pos: '1B', year: 2025, team: 'LG', grade: 'A', war: 5.5, avg: 0.304, hr: 22, ops: 0.897 },
+
+            // DH (지명타자)
+            { name: '양준혁', pos: 'DH', year: 1999, team: '삼성', grade: 'S', war: 9.6, avg: 0.328, hr: 32, ops: 1.031 },
+            { name: '김재환', pos: 'DH', year: 2018, team: '두산', grade: 'S', war: 7.4, avg: 0.334, hr: 44, ops: 1.062 },
+            { name: '강백호', pos: 'DH', year: 2021, team: 'KT', grade: 'S', war: 7.2, avg: 0.347, hr: 16, ops: 0.971 },
+            { name: '마해영', pos: 'DH', year: 2002, team: '삼성', grade: 'A', war: 5.9, avg: 0.322, hr: 29, ops: 0.948 },
+            { name: '백인천', pos: 'DH', year: 1982, team: 'MBC', grade: 'S', war: 7.9, avg: 0.412, hr: 19, ops: 1.114 },
+            { name: '최형우', pos: 'DH', year: 2016, team: '삼성', grade: 'S', war: 7.7, avg: 0.376, hr: 31, ops: 1.110 },
+            { name: '호잉', pos: 'DH', year: 2018, team: '한화', grade: 'A', war: 6.1, avg: 0.306, hr: 30, ops: 0.941 },
+            { name: '김기태', pos: 'DH', year: 1994, team: '쌍방울', grade: 'A', war: 5.8, avg: 0.315, hr: 25, ops: 0.938 },
+
+            // LF (좌익수)
+            { name: '김현수', pos: 'LF', year: 2015, team: '두산', grade: 'S', war: 7.6, avg: 0.326, hr: 28, ops: 0.994 },
+            { name: '심정수', pos: 'LF', year: 2003, team: '현대', grade: 'S', war: 8.2, avg: 0.296, hr: 53, ops: 1.061 },
+            { name: '전준우', pos: 'LF', year: 2021, team: '롯데', grade: 'A', war: 6.1, avg: 0.348, hr: 7, ops: 0.892 },
+            { name: '장효조', pos: 'LF', year: 1985, team: '삼성', grade: 'S', war: 8.8, avg: 0.373, hr: 11, ops: 1.068 },
+            { name: '이병규', pos: 'LF', year: 2013, team: 'LG', grade: 'S', war: 7.3, avg: 0.348, hr: 13, ops: 0.932 },
+            { name: '김재박', pos: 'LF', year: 1983, team: 'MBC', grade: 'B', war: 3.7, avg: 0.278, hr: 7, ops: 0.759 },
+            { name: '이천웅', pos: 'LF', year: 2019, team: 'LG', grade: 'B', war: 4.0, avg: 0.308, hr: 2, ops: 0.779 },
+            { name: '윤도경', pos: 'LF', year: 2026, team: 'KIA', grade: 'B', war: 3.2, avg: 0.285, hr: 9, ops: 0.778 },
+
+            // 3B (3루수)
+            { name: '최정', pos: '3B', year: 2016, team: 'SK', grade: 'S', war: 8.5, avg: 0.318, hr: 40, ops: 1.045 },
+            { name: '김도영', pos: '3B', year: 2024, team: 'KIA', grade: 'S', war: 8.3, avg: 0.347, hr: 38, ops: 1.077 },
+            { name: '홍현우', pos: '3B', year: 1999, team: '해태', grade: 'A', war: 6.3, avg: 0.301, hr: 34, ops: 0.958 },
+            { name: '허경민', pos: '3B', year: 2020, team: '두산', grade: 'A', war: 5.0, avg: 0.332, hr: 7, ops: 0.846 },
+            { name: '황재균', pos: '3B', year: 2016, team: '롯데', grade: 'A', war: 5.8, avg: 0.335, hr: 27, ops: 0.949 },
+            { name: '김동주', pos: '3B', year: 2000, team: '두산', grade: 'S', war: 7.5, avg: 0.324, hr: 31, ops: 1.012 },
+            { name: '송구홍', pos: '3B', year: 1993, team: 'LG', grade: 'B', war: 3.2, avg: 0.267, hr: 11, ops: 0.751 },
+            { name: '노시환', pos: '3B', year: 2023, team: '한화', grade: 'A', war: 6.4, avg: 0.298, hr: 31, ops: 0.929 },
+
+            // C (포수)
+            { name: '양의지', pos: 'C', year: 2019, team: 'NC', grade: 'S', war: 8.1, avg: 0.354, hr: 20, ops: 1.012 },
+            { name: '강민호', pos: 'C', year: 2017, team: '롯데', grade: 'A', war: 5.9, avg: 0.285, hr: 22, ops: 0.876 },
+            { name: '진갑용', pos: 'C', year: 2005, team: '삼성', grade: 'A', war: 5.6, avg: 0.296, hr: 15, ops: 0.834 },
+            { name: '박경완', pos: 'C', year: 2004, team: 'SK', grade: 'A', war: 6.2, avg: 0.273, hr: 34, ops: 0.885 },
+            { name: '김동수', pos: 'C', year: 1994, team: 'LG', grade: 'A', war: 5.4, avg: 0.291, hr: 14, ops: 0.822 },
+            { name: '이지영', pos: 'C', year: 2023, team: '키움', grade: 'B', war: 3.4, avg: 0.289, hr: 3, ops: 0.731 },
+            { name: '장성우', pos: 'C', year: 2025, team: 'KT', grade: 'A', war: 4.6, avg: 0.286, hr: 17, ops: 0.835 },
+            { name: '박동원', pos: 'C', year: 2024, team: 'LG', grade: 'A', war: 5.1, avg: 0.272, hr: 22, ops: 0.841 },
+
+            // SS (유격수)
+            { name: '류지현', pos: 'SS', year: 1994, team: 'LG', grade: 'S', war: 7.7, avg: 0.331, hr: 15, ops: 0.942 },
+            { name: '김하성', pos: 'SS', year: 2020, team: '키움', grade: 'S', war: 7.4, avg: 0.306, hr: 30, ops: 0.923 },
+            { name: '박진만', pos: 'SS', year: 2001, team: '현대', grade: 'A', war: 5.5, avg: 0.295, hr: 16, ops: 0.825 },
+            { name: '오지환', pos: 'SS', year: 2022, team: 'LG', grade: 'A', war: 5.7, avg: 0.269, hr: 25, ops: 0.837 },
+            { name: '김상수', pos: 'SS', year: 2014, team: '삼성', grade: 'B', war: 3.8, avg: 0.281, hr: 6, ops: 0.748 },
+            { name: '노진혁', pos: 'SS', year: 2020, team: 'NC', grade: 'B', war: 4.1, avg: 0.276, hr: 20, ops: 0.829 },
+            { name: '박찬호', pos: 'SS', year: 2024, team: 'KIA', grade: 'A', war: 5.2, avg: 0.307, hr: 5, ops: 0.789 },
+            { name: '이재현', pos: 'SS', year: 2025, team: '삼성', grade: 'A', war: 4.7, avg: 0.260, hr: 16, ops: 0.788 }
+        ];
+
+        // 1982~2026년 투수 풀 (SP 선발 / RP 불펜 / CP 마무리 명확 구분)
+        const PITCHER_POOL = [
+            // SP (선발 투수)
+            { name: '선동열', pos: 'SP', year: 1986, team: '해태', grade: 'S', war: 10.8, era: 0.99, k: 214 },
+            { name: '류현진', pos: 'SP', year: 2010, team: '한화', grade: 'S', war: 9.4, era: 1.82, k: 187 },
+            { name: '김광현', pos: 'SP', year: 2010, team: 'SK', grade: 'S', war: 7.8, era: 2.37, k: 183 },
+            { name: '양현종', pos: 'SP', year: 2017, team: 'KIA', grade: 'S', war: 8.6, era: 3.44, k: 158 },
+            { name: '최동원', pos: 'SP', year: 1984, team: '롯데', grade: 'S', war: 9.7, era: 2.40, k: 223 },
+            { name: '정민철', pos: 'SP', year: 1999, team: '한화', grade: 'A', war: 6.5, era: 3.15, k: 149 },
+            { name: '장원준', pos: 'SP', year: 2016, team: '두산', grade: 'A', war: 6.2, era: 3.32, k: 137 },
+            { name: '윤석민', pos: 'SP', year: 2011, team: 'KIA', grade: 'S', war: 8.4, era: 2.45, k: 178 },
+            { name: '원태인', pos: 'SP', year: 2024, team: '삼성', grade: 'A', war: 6.1, era: 3.66, k: 119 },
+            { name: '곽빈', pos: 'SP', year: 2024, team: '두산', grade: 'A', war: 5.8, era: 4.24, k: 156 },
+            { name: '문동주', pos: 'SP', year: 2025, team: '한화', grade: 'A', war: 5.2, era: 3.78, k: 142 },
+            { name: '김진욱', pos: 'SP', year: 2026, team: '롯데', grade: 'B', war: 3.4, era: 4.18, k: 128 },
+            { name: '박세웅', pos: 'SP', year: 2022, team: '롯데', grade: 'A', war: 5.0, era: 3.89, k: 146 },
+            { name: '소형준', pos: 'SP', year: 2022, team: 'KT', grade: 'A', war: 4.9, era: 3.05, k: 94 },
+            { name: '임찬규', pos: 'SP', year: 2024, team: 'LG', grade: 'A', war: 4.7, era: 3.83, k: 136 },
+            { name: '배영수', pos: 'SP', year: 2004, team: '삼성', grade: 'A', war: 6.4, era: 2.61, k: 144 },
+            { name: '송진우', pos: 'SP', year: 1992, team: '빙그레', grade: 'S', war: 7.7, era: 3.00, k: 151 },
+            { name: '이강철', pos: 'SP', year: 1992, team: '해태', grade: 'A', war: 6.6, era: 2.72, k: 155 },
+
+            // RP (불펜 투수)
+            { name: '정현욱', pos: 'RP', year: 2009, team: '삼성', grade: 'A', war: 5.5, era: 2.53, k: 118 },
+            { name: '권혁', pos: 'RP', year: 2010, team: '삼성', grade: 'A', war: 4.8, era: 2.86, k: 98 },
+            { name: '정우람', pos: 'RP', year: 2018, team: '한화', grade: 'A', war: 5.4, era: 3.40, k: 82 },
+            { name: '조웅천', pos: 'RP', year: 2001, team: 'SK', grade: 'B', war: 3.6, era: 3.68, k: 79 },
+            { name: '이혜천', pos: 'RP', year: 2008, team: '두산', grade: 'A', war: 5.1, era: 2.85, k: 134 },
+            { name: '정철원', pos: 'RP', year: 2026, team: '롯데', grade: 'B', war: 3.3, era: 3.92, k: 76 },
+            { name: '김서현', pos: 'RP', year: 2026, team: '한화', grade: 'A', war: 4.2, era: 2.95, k: 89 },
+            { name: '김태형', pos: 'RP', year: 1991, team: 'OB', grade: 'B', war: 3.2, era: 3.74, k: 68 },
+            { name: '장시환', pos: 'RP', year: 2019, team: '롯데', grade: 'B', war: 3.0, era: 4.41, k: 115 },
+            { name: '전상현', pos: 'RP', year: 2024, team: 'KIA', grade: 'A', war: 4.5, era: 3.10, k: 71 },
+            { name: '홍상삼', pos: 'RP', year: 2012, team: '두산', grade: 'B', war: 3.1, era: 2.94, k: 64 },
+            { name: '최현일', pos: 'RP', year: 2026, team: '두산', grade: 'B', war: 2.8, era: 4.05, k: 61 },
+
+            // CP (마무리 투수)
+            { name: '오승환', pos: 'CP', year: 2006, team: '삼성', grade: 'S', war: 8.1, era: 1.59, k: 104 },
+            { name: '구대성', pos: 'CP', year: 1996, team: '한화', grade: 'S', war: 8.5, era: 1.88, k: 183 },
+            { name: '임창용', pos: 'CP', year: 1999, team: '삼성', grade: 'S', war: 7.9, era: 2.14, k: 155 },
+            { name: '진필중', pos: 'CP', year: 2000, team: '두산', grade: 'A', war: 6.3, era: 2.35, k: 92 },
+            { name: '고우석', pos: 'CP', year: 2022, team: 'LG', grade: 'A', war: 5.3, era: 1.48, k: 80 },
+            { name: '박영현', pos: 'CP', year: 2024, team: 'KT', grade: 'A', war: 5.0, era: 3.52, k: 99 },
+            { name: '이상훈', pos: 'CP', year: 1997, team: 'LG', grade: 'S', war: 8.3, era: 2.33, k: 166 },
+            { name: '김용수', pos: 'CP', year: 1985, team: 'MBC', grade: 'A', war: 6.0, era: 2.65, k: 112 },
+            { name: '손승락', pos: 'CP', year: 2013, team: '넥센', grade: 'A', war: 5.2, era: 2.30, k: 78 },
+            { name: '김재윤', pos: 'CP', year: 2023, team: 'KT', grade: 'A', war: 4.6, era: 2.60, k: 74 }
+        ];
+
+        // 게임 상태 객체
+        const state = {
+            mode: 'ai', // 'ai' 또는 'pvp'
+            turn: 1, // 1: P1(RED), 2: P2/AI(WHITE)
+            currentPos: POSITIONS[0].id,
+            p1: {},
+            p2: {},
+            pickedIds: new Set(),
+            slotPools: {},
+            slotFirstPicker: {} // 각 슬롯(posId)의 선픽 플레이어 (1 또는 2)
+        };
+
+        // 배열 셔플 유틸리티
+        function shuffle(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // 고유 선수 키 생성
+        function pKey(p) {
+            return `${p.name}_${p.pos}_${p.year}_${p.team}`;
+        }
+
+        // 등급 뱃지 스타일
+        function gradeBadge(grade) {
+            if (grade === 'S') return 'bg-red-600 text-white shadow-xs';
+            if (grade === 'A') return 'bg-red-100 text-red-700 border border-red-300';
+            return 'bg-slate-100 text-slate-700 border border-slate-300';
+        }
+
+        // 토스트 알림 표시
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            if (!box) return;
+            const toast = document.createElement('div');
+            toast.className = 'mb-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg border-l-4 border-red-600 animate-pop';
+            toast.textContent = msg;
+            box.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 1800);
+        }
+
+        // 슬롯별 무작위 5명 풀 생성 (각 포지션/슬롯에 맞는 포지션 선수만 배정)
+        function generateSlotPools() {
+            state.slotPools = {};
+            state.slotFirstPicker = {};
+
+            // 짝수 인덱스 슬롯은 P1 선픽, 홀수 인덱스 슬롯은 P2 선픽 (예: LO1 P1->P2, LO2 P2->P1, LO3 P1->P2, LO4(1루) P1->P2 후 LO5는 P2->P1)
+            POSITIONS.forEach((slot, idx) => {
+                state.slotFirstPicker[slot.id] = idx % 2 === 0 ? 1 : 2;
+            });
+
+            // 타선 슬롯: 해당 posCode와 일치하는 타자 풀에서 5명 무작위 추출
+            const batterSlots = POSITIONS.filter(p => p.type === 'batter');
+            batterSlots.forEach(slot => {
+                const matched = BATTER_POOL.filter(b => b.pos === slot.posCode);
+                const source = matched.length >= 5 ? matched : BATTER_POOL;
+                state.slotPools[slot.id] = shuffle(source).slice(0, 5);
+            });
+
+            // 선발/불펜/마무리 슬롯: 각 포지션(SP, RP, CP)별 풀에서 슬롯마다 서로 다른 5명 우선 배정
+            ['SP', 'RP', 'CP'].forEach(pCode => {
+                const slotsOfType = POSITIONS.filter(p => p.posCode === pCode);
+                const poolOfType = PITCHER_POOL.filter(p => p.pos === pCode);
+                let cursor = shuffle(poolOfType);
+
+                slotsOfType.forEach(slot => {
+                    if (cursor.length < 5) {
+                        cursor = cursor.concat(shuffle(poolOfType));
+                    }
+                    const pickedForSlot = [];
+                    const usedInSlot = new Set();
+
+                    for (let i = 0; i < cursor.length && pickedForSlot.length < 5; i++) {
+                        const cand = cursor[i];
+                        if (!usedInSlot.has(pKey(cand))) {
+                            pickedForSlot.push(cand);
+                            usedInSlot.add(pKey(cand));
+                            cursor.splice(i, 1);
+                            i--;
+                        }
+                    }
+                    state.slotPools[slot.id] = pickedForSlot;
+                });
+            });
+        }
+
+        // 특정 슬롯에서 현재 뽑아야 할 다음 차례 계산 (선픽 -> 후픽 순서)
+        function getNextTurnForSlot(posId) {
+            const first = state.slotFirstPicker[posId] || 1;
+            const second = first === 1 ? 2 : 1;
+            const firstPicked = !!(first === 1 ? state.p1[posId] : state.p2[posId]);
+            const secondPicked = !!(second === 1 ? state.p1[posId] : state.p2[posId]);
+
+            if (!firstPicked) return first;
+            if (!secondPicked) return second;
+            return null;
+        }
+
+        // 모드 선택 및 게임 시작
+        function startGameWithMode(mode) {
+            state.mode = mode;
+            document.getElementById('startModal').classList.add('hidden');
+            resetGame();
+            showToast(mode === 'ai' ? '1인용 (P1 vs AI) 드래프트를 시작합니다!' : '2인용 (P1 vs P2) 드래프트를 시작합니다!');
+        }
+
+        function openStartModal() {
+            document.getElementById('startModal').classList.remove('hidden');
+        }
+
+        // 게임 초기화
+        function resetGame() {
+            state.p1 = {};
+            state.p2 = {};
+            state.pickedIds = new Set();
+            generateSlotPools();
+            state.currentPos = POSITIONS[0].id;
+            state.turn = getNextTurnForSlot(state.currentPos) || 1;
+            renderAll();
+            triggerAiIfNeeded();
+        }
+
+        // AI 차례일 때 자동으로 지명 실행
+        function triggerAiIfNeeded() {
+            if (state.mode === 'ai' && state.turn === 2) {
+                const totalPicked = Object.keys(state.p1).length + Object.keys(state.p2).length;
+                if (totalPicked < POSITIONS.length * 2) {
+                    setTimeout(() => aiPick(state.currentPos), 350);
+                }
+            }
+        }
+
+        // 탭 렌더링
+        function renderTabs() {
+            const container = document.getElementById('positionTabs');
+            container.innerHTML = '';
+
+            POSITIONS.forEach(pos => {
+                const isSelected = state.currentPos === pos.id;
+                const p1Has = !!state.p1[pos.id];
+                const p2Has = !!state.p2[pos.id];
+                const firstName = state.slotFirstPicker[pos.id] === 1 ? 'P1선' : (state.mode === 'ai' ? 'AI선' : 'P2선');
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    state.currentPos = pos.id;
+                    const nextTurnInSlot = getNextTurnForSlot(pos.id);
+                    if (nextTurnInSlot) {
+                        state.turn = nextTurnInSlot;
+                    }
+                    renderAll();
+                    triggerAiIfNeeded();
+                };
+                btn.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border transition flex items-center gap-1.5 ${
+                    isSelected
+                        ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-red-400 hover:text-red-600'
+                }`;
+
+                btn.innerHTML = `
+                    <span>${pos.label}</span>
+                    <span class="text-[10px] opacity-80">(${firstName})</span>
+                    <span class="flex items-center gap-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${p1Has ? (isSelected ? 'bg-white' : 'bg-red-600') : 'bg-slate-300'}"></span>
+                        <span class="w-1.5 h-1.5 rounded-full ${p2Has ? (isSelected ? 'bg-amber-200' : 'bg-slate-800') : 'bg-slate-300'}"></span>
+                    </span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // 현재 슬롯의 5명 후보 리스트 렌더링 (이미지 제거)
+        function renderCandidates() {
+            const posObj = POSITIONS.find(p => p.id === state.currentPos) || POSITIONS[0];
+            const firstLabel = state.slotFirstPicker[posObj.id] === 1 ? 'P1 선픽' : (state.mode === 'ai' ? 'AI 선픽' : 'P2 선픽');
+            document.getElementById('currentSlotTitle').textContent = `${posObj.label} • ${posObj.name}`;
+            document.getElementById('currentSlotDesc').textContent = `${posObj.desc} (${firstLabel})`;
+
+            const listEl = document.getElementById('candidateList');
+            listEl.innerHTML = '';
+
+            const candidates = state.slotPools[posObj.id] || [];
+            const currentTeam = state.turn === 1 ? state.p1 : state.p2;
+            const slotAlreadyFilled = !!currentTeam[posObj.id];
+            const isAiTurn = state.mode === 'ai' && state.turn === 2;
+
+            candidates.forEach(p => {
+                const alreadyPicked = state.pickedIds.has(pKey(p));
+                const disabled = alreadyPicked || slotAlreadyFilled || isAiTurn;
+
+                const statsHtml = posObj.type === 'batter'
+                    ? `WAR <strong class="text-slate-800">${p.war.toFixed(1)}</strong> · AVG <strong class="text-slate-800">${p.avg.toFixed(3)}</strong> · HR <strong class="text-red-600">${p.hr}</strong> · OPS ${p.ops.toFixed(3)}`
+                    : `WAR <strong class="text-slate-800">${p.war.toFixed(1)}</strong> · ERA <strong class="text-red-600">${p.era.toFixed(2)}</strong> · K <strong class="text-slate-800">${p.k}</strong>`;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
+                    alreadyPicked
+                        ? 'bg-slate-50 border-slate-200 opacity-55'
+                        : 'bg-white border-slate-200 hover:border-red-500 hover:bg-red-50/30 shadow-xs'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${gradeBadge(p.grade)}">${p.grade}</span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-black text-sm text-slate-900 truncate">${p.name}</span>
+                                <span class="text-[11px] font-extrabold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">${p.pos}</span>
+                                <span class="text-[11px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">${p.year}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1 truncate">${p.team} | ${statsHtml}</div>
+                        </div>
+                    </div>
+                    <button type="button" ${disabled ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-black shrink-0 transition ${
+                        alreadyPicked
+                            ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                            : disabled
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-red-600 text-white hover:bg-red-700 shadow-xs cursor-pointer'
+                    }">
+                        ${alreadyPicked ? '지명됨' : (slotAlreadyFilled ? '포지션 완료' : '지명')}
+                    </button>
+                `;
+
+                const btn = card.querySelector('button');
+                if (!disabled) {
+                    btn.addEventListener('click', () => pickPlayer(posObj.id, p));
+                }
+
+                listEl.appendChild(card);
+            });
+        }
+
+        // 다음 슬롯 및 턴 계산 (현재 슬롯의 남은 턴이 있으면 유지, 끝나면 다음 빈 슬롯의 선픽자로 이동)
+        function advanceTurnAndSlot(justPickedPosId) {
+            const nextInSameSlot = getNextTurnForSlot(justPickedPosId);
+            if (nextInSameSlot) {
+                state.currentPos = justPickedPosId;
+                state.turn = nextInSameSlot;
+                return true;
+            }
+
+            const nextUnfinishedSlot = POSITIONS.find(pos => getNextTurnForSlot(pos.id) !== null);
+            if (nextUnfinishedSlot) {
+                state.currentPos = nextUnfinishedSlot.id;
+                state.turn = getNextTurnForSlot(nextUnfinishedSlot.id);
+                return true;
+            }
+
+            return false;
+        }
+
+        // 선수 지명 처리
+        function pickPlayer(posId, player) {
+            try {
+                const teamObj = state.turn === 1 ? state.p1 : state.p2;
+                if (teamObj[posId]) return;
+
+                const prevTurn = state.turn;
+                teamObj[posId] = player;
+                state.pickedIds.add(pKey(player));
+
+                const teamName = prevTurn === 1 ? 'P1' : (state.mode === 'ai' ? 'AI' : 'P2');
+                showToast(`${teamName} 지명: [${posId}] ${player.name} (${player.pos}, ${player.year})`);
+
+                const hasMore = advanceTurnAndSlot(posId);
+                renderAll();
+
+                if (!hasMore) {
+                    setTimeout(showResult, 400);
+                    return;
+                }
+
+                triggerAiIfNeeded();
+            } catch (err) {
+                console.error('pickPlayer error:', err);
+                showToast('지명 처리 중 오류가 발생했습니다.');
+            }
+        }
+
+        // AI 지명 처리
+        function aiPick(preferredPosId = null) {
+            if (state.mode !== 'ai' || state.turn !== 2) return;
+
+            const targetPosId = (!state.p2[preferredPosId] && preferredPosId)
+                ? preferredPosId
+                : (POSITIONS.find(p => !state.p2[p.id]) || {}).id;
+            if (!targetPosId) return;
+
+            state.currentPos = targetPosId;
+            const candidates = (state.slotPools[targetPosId] || []).filter(p => !state.pickedIds.has(pKey(p)));
+            if (candidates.length === 0) return;
+
+            candidates.sort((a, b) => b.war - a.war);
+            const pickIdx = Math.random() < 0.7 ? 0 : Math.min(1, candidates.length - 1);
+            const chosen = candidates[pickIdx];
+
+            state.p2[targetPosId] = chosen;
+            state.pickedIds.add(pKey(chosen));
+            showToast(`AI 지명: [${targetPosId}] ${chosen.name} (${chosen.pos}, ${chosen.year})`);
+
+            const hasMore = advanceTurnAndSlot(targetPosId);
+            renderAll();
+
+            if (!hasMore) {
+                setTimeout(showResult, 400);
+                return;
+            }
+
+            triggerAiIfNeeded();
+        }
+
+        // 남은 빈자리 자동완성
+        function autoFillRemaining() {
+            POSITIONS.forEach(pos => {
+                const order = [
+                    state.slotFirstPicker[pos.id] || 1,
+                    (state.slotFirstPicker[pos.id] || 1) === 1 ? 2 : 1
+                ];
+                order.forEach(pickerNum => {
+                    const teamObj = pickerNum === 1 ? state.p1 : state.p2;
+                    if (!teamObj[pos.id]) {
+                        const slotList = (state.slotPools[pos.id] || []).filter(p => !state.pickedIds.has(pKey(p)));
+                        const fallbackPool = pos.type === 'batter'
+                            ? BATTER_POOL.filter(b => b.pos === pos.posCode)
+                            : PITCHER_POOL.filter(p => p.pos === pos.posCode);
+                        const candidate = slotList[0] || shuffle(fallbackPool).find(p => !state.pickedIds.has(pKey(p)));
+                        if (candidate) {
+                            teamObj[pos.id] = candidate;
+                            state.pickedIds.add(pKey(candidate));
+                        }
+                    }
+                });
+            });
+
+            renderAll();
+            setTimeout(showResult, 300);
+        }
+
+        // 양 팀 로스터 렌더링 (이미지 제거)
+        function renderRosters() {
+            const renderOne = (elId, teamObj, countId) => {
+                const el = document.getElementById(elId);
+                el.innerHTML = '';
+                let filled = 0;
+
+                POSITIONS.forEach(pos => {
+                    const p = teamObj[pos.id];
+                    if (p) filled++;
+                    const row = document.createElement('div');
+                    row.className = `flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
+                        p ? 'bg-slate-50 border-slate-200' : 'bg-white border-dashed border-slate-200 text-slate-400'
+                    }`;
+                    row.innerHTML = p
+                        ? `<div class="flex items-center gap-2 min-w-0"><span class="text-[10px] font-black text-red-600 w-10 shrink-0">${pos.label}</span><span class="font-bold text-slate-800 truncate">${p.name}</span><span class="text-[10px] font-bold text-slate-500">${p.pos}</span><span class="text-[10px] text-slate-400">${p.year}</span></div><span class="font-black text-slate-700 shrink-0">${p.war.toFixed(1)}</span>`
+                        : `<div class="flex items-center gap-2"><span class="text-[10px] font-bold w-10 shrink-0">${pos.label}</span><span class="text-[10px]">비어있음</span></div>`;
+                    el.appendChild(row);
+                });
+
+                document.getElementById(countId).textContent = `${filled}/${POSITIONS.length}`;
+            };
+
+            renderOne('p1Roster', state.p1, 'p1Count');
+            renderOne('p2Roster', state.p2, 'p2Count');
+        }
+
+        // 상단 상태 업데이트
+        function renderHeader() {
+            document.getElementById('modeBadge').textContent = state.mode === 'ai' ? '1P vs AI' : '2인용 PvP';
+            document.getElementById('p2Title').textContent = state.mode === 'ai' ? 'TEAM WHITE (AI)' : 'TEAM WHITE (P2)';
+
+            const posObj = POSITIONS.find(p => p.id === state.currentPos) || POSITIONS[0];
+            const turnBanner = document.getElementById('turnBanner');
+            if (state.turn === 1) {
+                turnBanner.textContent = `현재 차례: P1 (TEAM RED) — ${posObj.label}`;
+                turnBanner.className = 'text-xs font-extrabold text-red-600';
+            } else {
+                const who = state.mode === 'ai' ? 'AI (TEAM WHITE)' : 'P2 (TEAM WHITE)';
+                turnBanner.textContent = `현재 차례: ${who} — ${posObj.label}`;
+                turnBanner.className = 'text-xs font-extrabold text-slate-800';
+            }
+        }
+
+        function renderAll() {
+            renderHeader();
+            renderTabs();
+            renderCandidates();
+            renderRosters();
+        }
+
+        // 팀 스탯 집계
+        function calcTeamStats(teamObj) {
+            let totalWar = 0;
+            let hrSum = 0;
+            let avgSum = 0;
+            let batterCount = 0;
+            let eraSum = 0;
+            let pitcherCount = 0;
+
+            POSITIONS.forEach(pos => {
+                const p = teamObj[pos.id];
+                if (!p) return;
+                totalWar += p.war || 0;
+                if (pos.type === 'batter') {
+                    hrSum += p.hr || 0;
+                    avgSum += p.avg || 0;
+                    batterCount++;
+                } else {
+                    eraSum += p.era || 0;
+                    pitcherCount++;
+                }
+            });
+
+            return {
+                war: totalWar,
+                hr: hrSum,
+                avg: batterCount > 0 ? avgSum / batterCount : 0,
+                era: pitcherCount > 0 ? eraSum / pitcherCount : 0
+            };
+        }
+
+        // 승부 결과 모달 표시
+        function showResult() {
+            const s1 = calcTeamStats(state.p1);
+            const s2 = calcTeamStats(state.p2);
+
+            let score1 = 0;
+            let score2 = 0;
+            if (s1.war > s2.war) score1 += 2; else if (s2.war > s1.war) score2 += 2;
+            if (s1.hr > s2.hr) score1 += 1; else if (s2.hr > s1.hr) score2 += 1;
+            if (s1.avg > s2.avg) score1 += 1; else if (s2.avg > s1.avg) score2 += 1;
+            if (s1.era < s2.era) score1 += 1; else if (s2.era < s1.era) score2 += 1;
+
+            const p2Label = state.mode === 'ai' ? 'TEAM WHITE (AI)' : 'TEAM WHITE (P2)';
+            const winnerText = document.getElementById('winnerText');
+            if (score1 > score2) {
+                winnerText.textContent = 'TEAM RED (P1) 승리!';
+                winnerText.className = 'text-2xl sm:text-3xl font-black text-red-600';
+            } else if (score2 > score1) {
+                winnerText.textContent = `${p2Label} 승리!`;
+                winnerText.className = 'text-2xl sm:text-3xl font-black text-slate-900';
+            } else {
+                winnerText.textContent = '박빙의 무승부!';
+                winnerText.className = 'text-2xl sm:text-3xl font-black text-slate-800';
+            }
+
+            const rows = [
+                { label: '총합 WAR', v1: s1.war.toFixed(1), v2: s2.war.toFixed(1), higherBetter: true },
+                { label: '타선 홈런 합계', v1: `${s1.hr}개`, v2: `${s2.hr}개`, higherBetter: true, n1: s1.hr, n2: s2.hr },
+                { label: '타선 평균 타율', v1: s1.avg.toFixed(3), v2: s2.avg.toFixed(3), higherBetter: true, n1: s1.avg, n2: s2.avg },
+                { label: '투수진 평균 ERA', v1: s1.era.toFixed(2), v2: s2.era.toFixed(2), higherBetter: false, n1: s1.era, n2: s2.era }
+            ];
+
+            const box = document.getElementById('statComparisonBox');
+            box.innerHTML = rows.map(r => {
+                const num1 = r.n1 !== undefined ? r.n1 : parseFloat(r.v1);
+                const num2 = r.n2 !== undefined ? r.n2 : parseFloat(r.v2);
+                const w1 = r.higherBetter ? num1 > num2 : num1 < num2;
+                const w2 = r.higherBetter ? num2 > num1 : num2 < num1;
+                return `
+                    <div class="grid grid-cols-3 items-center bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center">
+                        <div class="font-black text-base ${w1 ? 'text-red-600' : 'text-slate-700'}">${r.v1}</div>
+                        <div class="text-xs font-extrabold text-slate-500">${r.label}</div>
+                        <div class="font-black text-base ${w2 ? 'text-slate-900 underline decoration-red-500 decoration-2' : 'text-slate-700'}">${r.v2}</div>
+                    </div>
+                `;
+            }).join('');
+
+            const modal = document.getElementById('resultModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResultModal() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function closeResultAndReset() {
+            closeResultModal();
+            resetGame();
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            resetGame();
+        });
+    </script>
+</body>
+</html>

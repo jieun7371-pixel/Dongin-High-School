@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오징어 게임 3D: 무궁화 꽃이 피었습니다</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #111;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+        #canvasContainer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .game-btn {
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
+            50% { box-shadow: inset 0 0 70px rgba(239, 68, 68, 0.75); }
+        }
+        .danger-flash {
+            animation: pulse-red 0.5s infinite;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen bg-black text-white">
+
+    <!-- 3D 캔버스 컨테이너 -->
+    <div id="canvasContainer"></div>
+
+    <!-- 위험 화면 플래시 오버레이 -->
+    <div id="dangerOverlay" class="pointer-events-none absolute inset-0 hidden"></div>
+
+    <!-- 상단 UI (게임 중 표시) -->
+    <div id="gameHUD" class="hidden pointer-events-none absolute top-0 left-0 w-full p-4 flex justify-between items-start z-10">
+        <!-- 왼쪽 상단: 신호등 원 & 상태 -->
+        <div class="flex items-center gap-3 bg-black/70 backdrop-blur-sm px-4 py-2.5 rounded-2xl border border-white/20">
+            <div id="statusLight" class="w-8 h-8 rounded-full bg-red-500 border-2 border-white shadow-[0_0_15px_rgba(239,68,68,0.9)] transition-colors duration-200"></div>
+            <div>
+                <div id="statusText" class="text-sm font-bold text-red-400">이동 가능 (뒤돌아봄)</div>
+                <div class="text-xs text-gray-300">영희 상태</div>
+            </div>
+        </div>
+
+        <!-- 중앙 상단: 거리 & 생존자 -->
+        <div class="flex gap-3">
+            <div class="bg-black/70 backdrop-blur-sm px-4 py-2 rounded-2xl border border-white/20 text-center">
+                <div class="text-[11px] text-pink-300 font-bold">남은 거리</div>
+                <div id="distanceText" class="text-xl font-black text-white">100.0m</div>
+            </div>
+            <div class="bg-black/70 backdrop-blur-sm px-4 py-2 rounded-2xl border border-white/20 text-center">
+                <div class="text-[11px] text-teal-300 font-bold">생존자</div>
+                <div id="aliveText" class="text-xl font-black text-teal-400">100/100</div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 상단: 내 번호 & 타이머 -->
+        <div class="bg-black/70 backdrop-blur-sm px-4 py-2 rounded-2xl border border-white/20 text-right">
+            <div class="text-[11px] text-gray-300 font-bold">내 번호: <span class="text-yellow-400">01번</span></div>
+            <div id="playerSpeedText" class="text-[11px] text-pink-300 font-bold">달리기: 2.0m/s</div>
+            <div id="timerText" class="text-xl font-black text-white">03:00</div>
+        </div>
+    </div>
+
+    <!-- 아나운서 / 영희 대사 자막 -->
+    <div id="subtitleBox" class="hidden pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-10 w-[90%] max-w-xl text-center">
+        <div id="subtitleText" class="inline-block bg-black/80 text-white px-6 py-2.5 rounded-full text-lg md:text-2xl font-bold border-2 border-pink-500 shadow-lg">
+            첫 번째 게임은 무궁화 꽃이 피었습니다.
+        </div>
+    </div>
+
+    <!-- 하단 컨트롤러 (왼쪽: 조이스틱 / 오른쪽: 달리기 & 밀치기) -->
+    <div id="controls" class="hidden absolute bottom-6 left-0 w-full px-6 flex justify-between items-end z-20 pointer-events-none">
+        <!-- 왼쪽: 가상 조이스틱 (앞/뒤/좌/우 이동) -->
+        <div id="joystickBase" class="pointer-events-auto relative w-32 h-32 md:w-36 md:h-36 rounded-full bg-black/50 border-2 border-white/40 backdrop-blur-sm flex items-center justify-center touch-none shadow-lg">
+            <div id="joystickKnob" class="w-14 h-14 md:w-16 md:h-16 rounded-full bg-teal-400/90 border-2 border-white shadow-[0_0_15px_rgba(45,212,191,0.7)] pointer-events-none transition-transform duration-75"></div>
+            <span class="pointer-events-none absolute -top-6 text-[11px] font-bold text-white/80 drop-shadow">이동 (WASD / 조이스틱)</span>
+        </div>
+
+        <!-- 오른쪽: 달리기 & 밀치기 버튼 -->
+        <div class="pointer-events-auto flex flex-col items-end gap-3">
+            <button id="btnPush" class="hidden game-btn bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-bold px-6 py-3.5 rounded-2xl border-2 border-amber-300 flex flex-col items-center min-w-[110px]">
+                <span class="text-lg">✋ 밀치기</span>
+                <span class="text-[11px] text-amber-100">엄폐 중 (E)</span>
+            </button>
+            <button id="btnRun" class="game-btn bg-pink-600 hover:bg-pink-500 active:bg-pink-700 text-white font-bold px-6 py-5 rounded-full border-2 border-pink-300 flex flex-col items-center justify-center w-24 h-24 md:w-28 md:h-28">
+                <span class="text-xl">🏃</span>
+                <span class="text-sm font-black">달리기</span>
+                <span class="text-[10px] text-pink-100">Shift / Space</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="startScreen" class="absolute inset-0 z-30 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="mb-3 flex items-center gap-4 text-pink-500 text-4xl font-black tracking-widest">
+            <span>○</span><span>△</span><span>□</span>
+        </div>
+        <h1 class="title-font text-4xl md:text-6xl text-white mb-3 tracking-wide">
+            무궁화 꽃이 피었습니다 3D
+        </h1>
+        <p class="text-gray-300 max-w-md mb-8 text-sm md:text-base leading-relaxed">
+            100명의 3D 참가자들과 함께 <span class="text-yellow-400 font-bold">100m 결승선</span>을 통과하세요.<br>
+            왼쪽 상단이 <span class="text-red-400 font-bold">빨간 불</span>(영희가 뒤돌아봄)일 때 이동하세요.<br>
+            앞사람에게 <span class="text-yellow-300 font-bold">가려져 있으면</span> 초록 불에도 안전합니다!
+        </p>
+        <button id="startBtn" class="game-btn bg-pink-600 hover:bg-pink-500 text-white title-font text-2xl px-12 py-4 rounded-full border-2 border-pink-300">
+            3D 게임 시작
+        </button>
+    </div>
+
+    <!-- 결과 화면 오버레이 -->
+    <div id="endScreen" class="hidden absolute inset-0 z-30 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div id="resultIcon" class="text-6xl mb-4">🏆</div>
+        <h2 id="resultTitle" class="title-font text-4xl md:text-5xl text-white mb-3">다음 라운드 진출!</h2>
+        <p id="resultDesc" class="text-gray-300 text-base md:text-lg mb-2">01번 참가자 통과! 무사히 100m 결승선을 넘었습니다.</p>
+        <p id="survivorStats" class="text-teal-300 font-bold mb-8">생존자: 0명 / 100명</p>
+        <button id="restartBtn" class="game-btn bg-teal-600 hover:bg-teal-500 text-white title-font text-2xl px-12 py-4 rounded-full border-2 border-teal-300">
+            다시 도전
+        </button>
+    </div>
+
+    <script>
+        // 게임 기본 상수
+        const TOTAL_PLAYERS = 100;
+        const GOAL_DISTANCE = 100;
+        const FIELD_WIDTH = 40;
+        const WALK_SPEED = 1.0;
+        const RUN_SPEED = 2.0;
+        const GAME_TIME_LIMIT = 180;
+
+        // DOM 요소 참조
+        const canvasContainer = document.getElementById('canvasContainer');
+        const dangerOverlay = document.getElementById('dangerOverlay');
+        const gameHUD = document.getElementById('gameHUD');
+        const statusLight = document.getElementById('statusLight');
+        const statusText = document.getElementById('statusText');
+        const distanceText = document.getElementById('distanceText');
+        const aliveText = document.getElementById('aliveText');
+        const timerText = document.getElementById('timerText');
+        const playerSpeedText = document.getElementById('playerSpeedText');
+        const subtitleBox = document.getElementById('subtitleBox');
+        const subtitleText = document.getElementById('subtitleText');
+        const controls = document.getElementById('controls');
+        const joystickBase = document.getElementById('joystickBase');
+        const joystickKnob = document.getElementById('joystickKnob');
+        const btnRun = document.getElementById('btnRun');
+        const btnPush = document.getElementById('btnPush');
+        const startScreen = document.getElementById('startScreen');
+        const startBtn = document.getElementById('startBtn');
+        const endScreen = document.getElementById('endScreen');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // 오디오 컨텍스트 (총성 효과음)
+        let audioCtx = null;
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {}
+        }
+
+        // 앞사람 밀치기 처리 (엄폐 중인 사람까지 연쇄적으로 넘어짐)
+        function pushFrontPlayer() {
+            if (gameState !== 'PLAYING') return;
+            const player = players[0];
+            if (!player.alive || player.escaped || player.fallenTimer > 0) return;
+
+            const firstTarget = getBlocker(player);
+            if (!firstTarget) return; // 엄폐 중이 아니면 밀칠 수 없음
+
+            // 연쇄적으로 밀쳐질 대상 수집 (밀쳐진 사람이 엄폐 중이면 그 앞사람까지 포함)
+            const chain = [];
+            let current = firstTarget;
+            while (current && !chain.includes(current)) {
+                chain.push(current);
+                current = getBlocker(current);
+            }
+
+            // 앞사람이 엄폐 중(chain.length > 1)이면 모두 무조건 넘어짐, 혼자면 50% 확률
+            const shouldFall = chain.length > 1 || Math.random() < 0.5;
+
+            if (shouldFall) {
+                const fallenIds = [];
+                const eliminatedIds = [];
+
+                chain.forEach(target => {
+                    target.fallenTimer = 1.6;
+                    target.moving = false;
+                    target.mesh.rotation.x = -Math.PI / 2;
+                    target.distance = Math.min(GOAL_DISTANCE, target.distance + 0.6);
+                    fallenIds.push(String(target.id).padStart(2, '0') + '번');
+
+                    // 영희가 앞을 볼 때 넘어지면 즉시 탈락
+                    if (youngheeState === 'LOOKING') {
+                        target.alive = false;
+                        markDead(target);
+                        playGunshot();
+                        eliminatedIds.push(String(target.id).padStart(2, '0') + '번');
+                    }
+                });
+
+                if (eliminatedIds.length > 0) {
+                    showSubtitle(`${eliminatedIds.join(', ')} 연쇄 탈락!`, 1400);
+                } else if (chain.length > 1) {
+                    showSubtitle(`${fallenIds.join(', ')} 도미노처럼 함께 넘어졌습니다!`, 1400);
+                } else {
+                    showSubtitle(`${fallenIds[0]}이(가) 밀쳐져 넘어졌습니다!`, 1200);
+                }
+            } else {
+                // 50% 확률로 버팀 (혼자 있을 때)
+                firstTarget.distance = Math.min(GOAL_DISTANCE, firstTarget.distance + 0.2);
+                showSubtitle(`${String(firstTarget.id).padStart(2, '0')}번이 밀침을 버텼습니다!`, 1000);
+            }
+        }
+
+        function playGunshot() {
+            try {
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.16);
+            } catch (e) {}
+        }
+
+        function speak(text, rate = 1.0, pitch = 1.0) {
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'ko-KR';
+                    utter.rate = rate;
+                    utter.pitch = pitch;
+                    window.speechSynthesis.speak(utter);
+                }
+            } catch (e) {}
+        }
+
+        // 게임 상태
+        let gameState = 'MENU';
+        let youngheeState = 'AWAY'; // AWAY(뒤돌아봄/빨간불), WARNING(0.5초전/노란불), LOOKING(앞을봄/초록불)
+        let stateTimer = 0;
+        let currentDuration = 3.0;
+        let remainingTime = GAME_TIME_LIMIT;
+        let lastTime = 0;
+
+        let isRunning = false;
+        let joyX = 0; // -1 ~ 1 (좌/우)
+        let joyY = 0; // -1 ~ 1 (뒤/앞)
+        let joyActive = false;
+        let joyTouchId = null;
+        let keysPressed = {};
+
+        // 카메라 회전 제어 (마우스 드래그)
+        let isDragging = false;
+        let prevMouseX = 0;
+        let prevMouseY = 0;
+        let camYaw = 0;
+        let camPitch = 0.28;
+
+        // Three.js 핵심 객체
+        let scene, camera, renderer;
+        let youngheeHeadGroup, laserBeamMesh;
+        let players = [];
+        // 은신 구역 제거됨
+        let hideZoneMeshes = [];
+
+        // 3D 씬 초기화
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#8bc4ed');
+            scene.fog = new THREE.Fog('#cbe5f7', 55, 165);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            canvasContainer.appendChild(renderer.domElement);
+
+            // 조명
+            const hemiLight = new THREE.HemisphereLight('#ffffff', '#b89162', 0.75);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight('#fff5e4', 0.9);
+            dirLight.position.set(25, 45, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 160;
+            const d = 65;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // 흙바닥 운동장
+            const groundGeo = new THREE.PlaneGeometry(FIELD_WIDTH + 16, GOAL_DISTANCE + 40);
+            const groundMat = new THREE.MeshStandardMaterial({ color: '#cfa97e', roughness: 0.95 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.z = -GOAL_DISTANCE / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // 양쪽 담벼락 & 뒤쪽 벽 (원작 하늘색/베이지 벽)
+            const wallMat = new THREE.MeshStandardMaterial({ color: '#c4dce8', roughness: 0.8 });
+            const wallGeoSide = new THREE.BoxGeometry(1.5, 14, GOAL_DISTANCE + 40);
+            const leftWall = new THREE.Mesh(wallGeoSide, wallMat);
+            leftWall.position.set(-FIELD_WIDTH / 2 - 4, 7, -GOAL_DISTANCE / 2);
+            scene.add(leftWall);
+
+            const rightWall = new THREE.Mesh(wallGeoSide, wallMat);
+            rightWall.position.set(FIELD_WIDTH / 2 + 4, 7, -GOAL_DISTANCE / 2);
+            scene.add(rightWall);
+
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(FIELD_WIDTH + 10, 14, 1.5), wallMat);
+            backWall.position.set(0, 7, -GOAL_DISTANCE - 14);
+            scene.add(backWall);
+
+            // 결승선 (빨간 라인)
+            const lineGeo = new THREE.BoxGeometry(FIELD_WIDTH, 0.08, 0.8);
+            const lineMat = new THREE.MeshBasicMaterial({ color: '#dc2626' });
+            const finishLine = new THREE.Mesh(lineGeo, lineMat);
+            finishLine.position.set(0, 0.04, -GOAL_DISTANCE);
+            scene.add(finishLine);
+
+            // 시작선 (하얀 라인)
+            const startLine = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+            startLine.position.set(0, 0.04, 0);
+            scene.add(startLine);
+
+            // 거대한 나무 (영희 뒤)
+            createTree(0, -GOAL_DISTANCE - 7);
+
+            // 3D 영희 인형 생성
+            createYounghee(0, -GOAL_DISTANCE - 2.2);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function createTree(x, z) {
+            const treeGroup = new THREE.Group();
+            treeGroup.position.set(x, 0, z);
+
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.4, 2.0, 13, 10),
+                new THREE.MeshStandardMaterial({ color: '#6b4c35' })
+            );
+            trunk.position.y = 6.5;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: '#4f6d3a' });
+            const leafCoords = [
+                [0, 15, 0, 6.2],
+                [-4.5, 13, 1, 4.2],
+                [4.5, 13, -0.5, 4.5],
+                [0, 13.5, 3.5, 3.8]
+            ];
+            leafCoords.forEach(([lx, ly, lz, r]) => {
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), leafMat);
+                leaf.position.set(lx, ly, lz);
+                leaf.castShadow = true;
+                treeGroup.add(leaf);
+            });
+
+            scene.add(treeGroup);
+        }
+
+        function createYounghee(x, z) {
+            const doll = new THREE.Group();
+            doll.position.set(x, 0, z);
+
+            // 몸통 (주황색 원피스 & 노란 셔츠)
+            const skirt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 1.85, 3.2, 12),
+                new THREE.MeshStandardMaterial({ color: '#f97316' })
+            );
+            skirt.position.y = 2.6;
+            skirt.castShadow = true;
+            doll.add(skirt);
+
+            const shirt = new THREE.Mesh(
+                new THREE.BoxGeometry(2.0, 1.4, 1.4),
+                new THREE.MeshStandardMaterial({ color: '#facc15' })
+            );
+            shirt.position.y = 4.6;
+            shirt.castShadow = true;
+            doll.add(shirt);
+
+            // 다리
+            const legMat = new THREE.MeshStandardMaterial({ color: '#fde68a' });
+            const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 1.6, 8), legMat);
+            leftLeg.position.set(-0.6, 0.8, 0);
+            const rightLeg = leftLeg.clone();
+            rightLeg.position.x = 0.6;
+            doll.add(leftLeg, rightLeg);
+
+            // 회전하는 머리 그룹
+            youngheeHeadGroup = new THREE.Group();
+            youngheeHeadGroup.position.set(0, 6.2, 0);
+
+            const head = new THREE.Mesh(
+                new THREE.SphereGeometry(1.35, 16, 16),
+                new THREE.MeshStandardMaterial({ color: '#fde68a' })
+            );
+            head.castShadow = true;
+            youngheeHeadGroup.add(head);
+
+            // 머리카락 & 양갈래
+            const hairMat = new THREE.MeshStandardMaterial({ color: '#1f2937' });
+            const hairTop = new THREE.Mesh(new THREE.SphereGeometry(1.42, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+            hairTop.position.y = 0.08;
+            youngheeHeadGroup.add(hairTop);
+
+            const bunL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat);
+            bunL.position.set(-1.5, -0.2, 0);
+            const bunR = bunL.clone();
+            bunR.position.x = 1.5;
+            youngheeHeadGroup.add(bunL, bunR);
+
+            // 눈 (앞면 +Z 방향)
+            const eyeMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat);
+            eyeL.position.set(-0.45, 0.05, 1.25);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = 0.45;
+            youngheeHeadGroup.add(eyeL, eyeR);
+
+            // 붉은 레이저 스캔 부채꼴 (앞을 볼 때만 표시)
+            const beamGeo = new THREE.ConeGeometry(16, 45, 24, 1, true);
+            beamGeo.rotateX(-Math.PI / 2);
+            beamGeo.translate(0, 0, 22.5);
+            const beamMat = new THREE.MeshBasicMaterial({
+                color: '#ef4444',
+                transparent: true,
+                opacity: 0.16,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            laserBeamMesh = new THREE.Mesh(beamGeo, beamMat);
+            laserBeamMesh.position.set(0, 0, 1.3);
+            laserBeamMesh.visible = false;
+            youngheeHeadGroup.add(laserBeamMesh);
+
+            // 초기 상태: 뒤돌아 있음 (Math.PI)
+            youngheeHeadGroup.rotation.y = Math.PI;
+            doll.add(youngheeHeadGroup);
+
+            scene.add(doll);
+        }
+
+        // 은신 구역 3D 배치 (0.5m ~ 2.0m 길이)
+        function initHideZones() {
+            hideZoneMeshes.forEach(m => scene.remove(m));
+            hideZoneMeshes = [];
+            hideZones = [];
+
+            let currentDist = 8 + Math.random() * 6;
+            while (currentDist < GOAL_DISTANCE - 5) {
+                const length = 0.5 + Math.random() * 1.5; // 0.5m ~ 2.0m
+                const end = Math.min(GOAL_DISTANCE, currentDist + length);
+                hideZones.push({ start: currentDist, end, length });
+
+                const zoneGeo = new THREE.BoxGeometry(FIELD_WIDTH - 4, 0.12, length);
+                const zoneMat = new THREE.MeshBasicMaterial({
+                    color: '#8b5cf6',
+                    transparent: true,
+                    opacity: 0.4
+                });
+                const mesh = new THREE.Mesh(zoneGeo, zoneMat);
+                mesh.position.set(0, 0.06, -(currentDist + length / 2));
+                scene.add(mesh);
+                hideZoneMeshes.push(mesh);
+
+                currentDist += 10 + Math.random() * 8;
+            }
+        }
+
+        function isInHideZone(distance) {
+            return hideZones.some(z => distance >= z.start && distance <= z.end);
+        }
+
+        // 바로 앞(영희 방향)에 살아있는 다른 참가자가 있어서 영희의 시선을 가리는지 확인 (엄폐 대상 반환)
+        function getBlocker(target) {
+            let closest = null;
+            let minDist = Infinity;
+            for (let i = 0; i < players.length; i++) {
+                const other = players[i];
+                if (other === target || !other.alive || other.escaped) continue;
+                // other가 target보다 영희 쪽(더 앞)에 있어야 함 (0.25m ~ 2.0m 이내)
+                const distAhead = other.distance - target.distance;
+                if (distAhead >= 0.25 && distAhead <= 2.0) {
+                    // 가로 위치가 겹치는지 확인 (좌우 0.5m 이하)
+                    if (Math.abs(other.xPos - target.xPos) <= 0.5) {
+                        if (distAhead < minDist) {
+                            minDist = distAhead;
+                            closest = other;
+                        }
+                    }
+                }
+            }
+            return closest;
+        }
+
+        function isBlockedByPlayer(target) {
+            return getBlocker(target) !== null;
+        }
+
+        // 참가자들끼리 서로 통과하지 못하도록 충돌 분리 (밀어내기)
+        function resolvePlayerCollisions() {
+            const minDist = 0.75; // 최소 유지 거리 (m)
+            const maxX = FIELD_WIDTH / 2 - 1.0;
+
+            for (let i = 0; i < players.length; i++) {
+                const a = players[i];
+                if (!a.alive || a.escaped) continue;
+
+                for (let j = i + 1; j < players.length; j++) {
+                    const b = players[j];
+                    if (!b.alive || b.escaped) continue;
+
+                    const dx = b.xPos - a.xPos;
+                    const dz = b.distance - a.distance;
+                    const distSq = dx * dx + dz * dz;
+
+                    if (distSq < minDist * minDist) {
+                        const dist = Math.sqrt(distSq);
+                        let nx = 0, nz = 1;
+
+                        if (dist > 0.001) {
+                            nx = dx / dist;
+                            nz = dz / dist;
+                        } else {
+                            // 완전히 같은 위치에 겹쳤을 경우 무작위 방향으로 분리
+                            const angle = Math.random() * Math.PI * 2;
+                            nx = Math.cos(angle);
+                            nz = Math.sin(angle);
+                        }
+
+                        const overlap = (minDist - dist) * 0.5;
+                        a.xPos = Math.max(-maxX, Math.min(maxX, a.xPos - nx * overlap));
+                        b.xPos = Math.max(-maxX, Math.min(maxX, b.xPos + nx * overlap));
+                        a.distance = Math.max(-4, a.distance - nz * overlap);
+                        b.distance = Math.max(-4, b.distance + nz * overlap);
+                    }
+                }
+            }
+        }
+
+        // 탈락(사망) 시 총상과 바닥 핏자국 표시
+        function markDead(target) {
+            if (target.isMarkedDead) return;
+            target.isMarkedDead = true;
+
+            // 몸통 앞면에 총 맞은 흔적 (검붉은 원)
+            const wound = new THREE.Mesh(
+                new THREE.CircleGeometry(0.16, 12),
+                new THREE.MeshBasicMaterial({ color: '#450a0a', side: THREE.DoubleSide })
+            );
+            wound.position.set(0, 1.15, 0.2);
+            target.mesh.add(wound);
+
+            // 몸통 전체를 어두운 핏빛으로 변경
+            target.mesh.rotation.x = -Math.PI / 2;
+
+            // 바닥에 퍼지는 핏자국 (쓰러짐과 명확히 구분)
+            const bloodPool = new THREE.Mesh(
+                new THREE.CircleGeometry(0.75, 16),
+                new THREE.MeshBasicMaterial({ color: '#991b1b', transparent: true, opacity: 0.88 })
+            );
+            bloodPool.rotation.x = -Math.PI / 2;
+            bloodPool.position.set(target.xPos, 0.03, -target.distance - 0.8);
+            scene.add(bloodPool);
+            target.bloodMesh = bloodPool;
+        }
+
+        // 확률에 따라 달리기 속력 랜덤 생성 (2~3m/s: 90%, 3~8m/s: 8%, 9m/s: 1%, 10m/s: 1%)
+        function getRandomRunSpeed() {
+            const r = Math.random();
+            if (r < 0.90) {
+                return Number((2.0 + Math.random() * 1.0).toFixed(1));
+            } else if (r < 0.98) {
+                return Number((3.0 + Math.random() * 5.0).toFixed(1));
+            } else if (r < 0.99) {
+                return 9.0;
+            } else {
+                return 10.0;
+            }
+        }
+
+        // 3D 참가자 100명 생성 (팔, 다리 포함 입체적 표현)
+        function initPlayers() {
+            players.forEach(p => {
+                scene.remove(p.mesh);
+                if (p.bloodMesh) scene.remove(p.bloodMesh);
+            });
+            players = [];
+
+            for (let i = 1; i <= TOTAL_PLAYERS; i++) {
+                const isPlayer = i === 1;
+                const group = new THREE.Group();
+
+                // 트레이닝복 몸통
+                const bodyColor = isPlayer ? '#0f766e' : '#0d9488';
+                const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 });
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.62, 0.92, 0.34),
+                    bodyMat
+                );
+                body.position.y = 1.04;
+                body.castShadow = true;
+                group.add(body);
+
+                // 목 & 지퍼 라인 디테일
+                const zip = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.06, 0.9, 0.36),
+                    new THREE.MeshBasicMaterial({ color: '#e5e7eb' })
+                );
+                zip.position.y = 1.04;
+                group.add(zip);
+
+                // 다리
+                const legMat = new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: 0.75 });
+                const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.26), legMat);
+                legL.position.set(-0.16, 0.29, 0);
+                legL.castShadow = true;
+                const legR = legL.clone();
+                legR.position.x = 0.16;
+                group.add(legL, legR);
+
+                // 팔 (왼팔, 오른팔)
+                const armGeo = new THREE.BoxGeometry(0.18, 0.68, 0.22);
+                const armL = new THREE.Mesh(armGeo, bodyMat);
+                armL.position.set(-0.42, 1.08, 0);
+                armL.castShadow = true;
+                const armR = new THREE.Mesh(armGeo, bodyMat);
+                armR.position.set(0.42, 1.08, 0);
+                armR.castShadow = true;
+                group.add(armL, armR);
+
+                // 손
+                const skinMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.6 });
+                const handL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), skinMat);
+                handL.position.set(0, -0.36, 0);
+                armL.add(handL);
+                const handR = handL.clone();
+                armR.add(handR);
+
+                // 머리 & 머리카락
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.27, 14, 14),
+                    skinMat
+                );
+                head.position.y = 1.78;
+                head.castShadow = true;
+                group.add(head);
+
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.28, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    new THREE.MeshStandardMaterial({ color: '#1f2937' })
+                );
+                hair.position.y = 1.81;
+                group.add(hair);
+
+                // 플레이어 강조 링
+                if (isPlayer) {
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(0.55, 0.72, 24),
+                        new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide })
+                    );
+                    ring.rotation.x = -Math.PI / 2;
+                    ring.position.y = 0.05;
+                    group.add(ring);
+                }
+
+                // 무작위 위치 배치 (플레이어도 맨 앞이 아닌 무작위 위치에 배치)
+                const maxSpreadX = FIELD_WIDTH - 4;
+                const xPos = (Math.random() - 0.5) * maxSpreadX;
+                const startDist = -(Math.random() * 7.5);
+                const runSpeed = getRandomRunSpeed();
+
+                group.position.set(xPos, 0, -startDist);
+                scene.add(group);
+
+                players.push({
+                    id: i,
+                    isPlayer,
+                    mesh: group,
+                    armL,
+                    armR,
+                    legL,
+                    legR,
+                    xPos,
+                    distance: startDist,
+                    runSpeed,
+                    alive: true,
+                    escaped: false,
+                    moving: false,
+                    fallenTimer: 0,
+                    speedMode: 'IDLE',
+                    aiSkill: Math.random() * 0.4 + 0.55,
+                    aiReactTimer: 0,
+                    bobPhase: Math.random() * Math.PI * 2
+                });
+            }
+
+            if (players[0] && playerSpeedText) {
+                playerSpeedText.textContent = `달리기: ${players[0].runSpeed.toFixed(1)}m/s`;
+            }
+        }
+
+        function showSubtitle(text, duration = 0) {
+            subtitleText.textContent = text;
+            subtitleBox.classList.remove('hidden');
+            if (duration > 0) {
+                setTimeout(() => {
+                    if (subtitleText.textContent === text) {
+                        subtitleBox.classList.add('hidden');
+                    }
+                }, duration);
+            }
+        }
+
+        function updateYoungheeUI() {
+            if (youngheeState === 'AWAY') {
+                statusLight.className = 'w-8 h-8 rounded-full bg-red-500 border-2 border-white shadow-[0_0_15px_rgba(239,68,68,0.9)] transition-colors duration-200';
+                statusText.textContent = '이동 가능 (뒤돌아봄)';
+                statusText.className = 'text-sm font-bold text-red-400';
+                dangerOverlay.classList.add('hidden');
+                dangerOverlay.classList.remove('danger-flash');
+                laserBeamMesh.visible = false;
+            } else if (youngheeState === 'WARNING') {
+                statusLight.className = 'w-8 h-8 rounded-full bg-yellow-400 border-2 border-white shadow-[0_0_15px_rgba(250,204,21,0.9)] transition-colors duration-200';
+                statusText.textContent = '주의! 곧 돌아봅니다';
+                statusText.className = 'text-sm font-bold text-yellow-300';
+                dangerOverlay.classList.add('hidden');
+                dangerOverlay.classList.remove('danger-flash');
+                laserBeamMesh.visible = false;
+            } else {
+                statusLight.className = 'w-8 h-8 rounded-full bg-green-500 border-2 border-white shadow-[0_0_15px_rgba(34,197,94,0.9)] transition-colors duration-200';
+                statusText.textContent = '정지! (영희가 봄)';
+                statusText.className = 'text-sm font-bold text-green-400';
+                dangerOverlay.classList.remove('hidden');
+                dangerOverlay.classList.add('danger-flash');
+                laserBeamMesh.visible = true;
+            }
+        }
+
+        function switchYoungheeState() {
+            if (youngheeState === 'AWAY' || youngheeState === 'WARNING') {
+                youngheeState = 'LOOKING';
+                currentDuration = 2.0 + Math.random() * 1.5;
+                stateTimer = currentDuration;
+                showSubtitle("...!", 1000);
+                updateYoungheeUI();
+            } else {
+                youngheeState = 'AWAY';
+                currentDuration = 2.0 + Math.random() * 8.0;
+                stateTimer = currentDuration;
+                const speechRate = Math.max(0.5, Math.min(2.0, 3.8 / currentDuration));
+                showSubtitle("무궁화 꽃이 피었습니다!");
+                speak("무궁화 꽃이 피었습니다", speechRate, 1.3);
+                updateYoungheeUI();
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            initPlayers();
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            gameHUD.classList.remove('hidden');
+            controls.classList.remove('hidden');
+
+            remainingTime = GAME_TIME_LIMIT;
+            gameState = 'INTRO';
+            youngheeState = 'AWAY';
+            updateYoungheeUI();
+
+            const introMsg = "첫 번째 게임은 무궁화 꽃이 피었습니다.";
+            showSubtitle(introMsg);
+            speak(introMsg, 0.95, 0.9);
+
+            setTimeout(() => {
+                if (gameState !== 'INTRO') return;
+                gameState = 'PLAYING';
+                currentDuration = 2.0 + Math.random() * 8.0;
+                stateTimer = currentDuration;
+                const speechRate = Math.max(0.5, Math.min(2.0, 3.8 / currentDuration));
+                showSubtitle("무궁화 꽃이 피었습니다!");
+                speak("무궁화 꽃이 피었습니다", speechRate, 1.3);
+            }, 3200);
+        }
+
+        function endGame(playerWon, reason) {
+            gameState = 'ENDED';
+            controls.classList.add('hidden');
+            dangerOverlay.classList.add('hidden');
+            subtitleBox.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+
+            const survivors = players.filter(p => p.alive).length;
+            const escapedCount = players.filter(p => p.escaped).length;
+
+            const resultIcon = document.getElementById('resultIcon');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultDesc = document.getElementById('resultDesc');
+            const survivorStats = document.getElementById('survivorStats');
+
+            if (playerWon) {
+                resultIcon.textContent = '🎉';
+                resultTitle.textContent = '다음 라운드 진출!';
+                resultTitle.className = 'title-font text-4xl md:text-5xl text-teal-400 mb-3';
+                resultDesc.textContent = '01번 참가자 통과! 무사히 100m 결승선을 넘었습니다.';
+            } else {
+                resultIcon.textContent = '💀';
+                resultTitle.textContent = '01번 탈락';
+                resultTitle.className = 'title-font text-4xl md:text-5xl text-red-500 mb-3';
+                resultDesc.textContent = reason || '영희에게 움직임이 발각되었습니다.';
+            }
+            survivorStats.textContent = `생존자: ${survivors}명 / ${TOTAL_PLAYERS}명 (통과: ${escapedCount}명)`;
+        }
+
+        function update(dt) {
+            // 영희 고개 부드럽게 회전
+            const targetRotY = (youngheeState === 'AWAY' || youngheeState === 'WARNING') ? Math.PI : 0;
+            youngheeHeadGroup.rotation.y += (targetRotY - youngheeHeadGroup.rotation.y) * Math.min(1, dt * 12);
+
+            if (gameState !== 'PLAYING') return;
+
+            remainingTime -= dt;
+            if (remainingTime <= 0) {
+                remainingTime = 0;
+                if (!players[0].escaped) {
+                    players[0].alive = false;
+                    playGunshot();
+                    endGame(false, '제한 시간 초과로 탈락했습니다.');
+                } else {
+                    endGame(true);
+                }
+                return;
+            }
+
+            stateTimer -= dt;
+            // 영희가 앞을 보기 0.5초 전에 노란불(WARNING)로 표시
+            if (youngheeState === 'AWAY' && stateTimer <= 0.5) {
+                youngheeState = 'WARNING';
+                updateYoungheeUI();
+            }
+            if (stateTimer <= 0) {
+                switchYoungheeState();
+            }
+
+            // 플레이어 업데이트
+            const player = players[0];
+            if (player.alive && !player.escaped) {
+                const keyForward = (keysPressed['ArrowUp'] || keysPressed['KeyW'] ? 1 : 0) - (keysPressed['ArrowDown'] || keysPressed['KeyS'] ? 1 : 0);
+                const keySide = (keysPressed['ArrowRight'] || keysPressed['KeyD'] ? 1 : 0) - (keysPressed['ArrowLeft'] || keysPressed['KeyA'] ? 1 : 0);
+
+                // 조이스틱 + 키보드 입력 결합
+                let moveSide = joyActive ? joyX : keySide;
+                let moveForward = joyActive ? joyY : keyForward;
+
+                const inputMag = Math.hypot(moveSide, moveForward);
+                const keyRun = keysPressed['ShiftLeft'] || keysPressed['ShiftRight'] || keysPressed['Space'];
+
+                if (inputMag > 0.15) {
+                    const currentSpeed = (isRunning || keyRun) ? player.runSpeed : WALK_SPEED;
+                    player.speedMode = (isRunning || keyRun) ? 'RUN' : 'WALK';
+                    player.moving = true;
+
+                    // 정규화 (대각선 이동 시 속도 보정)
+                    const norm = Math.min(1, inputMag);
+                    const vx = (moveSide / inputMag) * norm * currentSpeed;
+                    const vz = (moveForward / inputMag) * norm * currentSpeed;
+
+                    player.distance += vz * dt;
+                    player.xPos += vx * dt;
+                    // 운동장 벽 안쪽으로 제한
+                    const maxX = FIELD_WIDTH / 2 - 1.0;
+                    player.xPos = Math.max(-maxX, Math.min(maxX, player.xPos));
+                    player.distance = Math.max(-4, player.distance);
+
+                    player.bobPhase += dt * ((isRunning || keyRun) ? 14 : 8);
+                } else {
+                    player.speedMode = 'IDLE';
+                    player.moving = false;
+                }
+
+                if (player.distance >= GOAL_DISTANCE) {
+                    player.distance = GOAL_DISTANCE;
+                    player.escaped = true;
+                    player.moving = false;
+                    endGame(true);
+                    return;
+                }
+
+                if (youngheeState === 'LOOKING' && player.moving && !isBlockedByPlayer(player)) {
+                    player.alive = false;
+                    markDead(player);
+                    playGunshot();
+                    endGame(false, '영희가 앞을 볼 때(초록불) 움직여서 탈락했습니다.');
+                    return;
+                }
+
+                const bob = player.moving ? Math.abs(Math.sin(player.bobPhase)) * 0.16 : 0;
+                player.mesh.position.set(player.xPos, bob, -player.distance);
+                // 팔다리 스윙 애니메이션
+                const swing = player.moving ? Math.sin(player.bobPhase) * 0.55 : 0;
+                player.armL.rotation.x = swing;
+                player.armR.rotation.x = -swing;
+                player.legL.rotation.x = -swing * 0.8;
+                player.legR.rotation.x = swing * 0.8;
+            }
+
+            // AI 업데이트
+            for (let i = 1; i < players.length; i++) {
+                const p = players[i];
+                if (!p.alive || p.escaped) continue;
+                if (p.fallenTimer > 0) {
+                    p.fallenTimer -= dt;
+                    if (p.fallenTimer <= 0) {
+                        p.mesh.rotation.x = 0; // 다시 일어남
+                    }
+                    continue;
+                }
+                const isBlocked = isBlockedByPlayer(p);
+
+                if (youngheeState === 'AWAY' || youngheeState === 'WARNING' || isBlocked) {
+                    p.aiReactTimer -= dt;
+                    if (p.aiReactTimer <= 0) {
+                        p.speedMode = Math.random() < 0.65 ? 'RUN' : 'WALK';
+                        p.aiReactTimer = 0.5 + Math.random() * 1.0;
+                    }
+                    p.moving = true;
+                    const speed = p.speedMode === 'RUN' ? p.runSpeed : WALK_SPEED;
+                    p.distance += speed * dt * (0.85 + Math.random() * 0.25);
+                    p.bobPhase += dt * (p.speedMode === 'RUN' ? 14 : 8);
+
+                    if (p.distance >= GOAL_DISTANCE) {
+                        p.distance = GOAL_DISTANCE;
+                        p.escaped = true;
+                        p.moving = false;
+                    }
+                } else if (p.moving) {
+                    const stopChance = p.aiSkill * dt * 8;
+                    if (Math.random() < stopChance) {
+                        p.moving = false;
+                        p.speedMode = 'IDLE';
+                    } else if (Math.random() < 0.015) {
+                        p.alive = false;
+                        p.moving = false;
+                        markDead(p);
+                        playGunshot();
+                    }
+                }
+
+                const bob = p.moving ? Math.abs(Math.sin(p.bobPhase)) * 0.16 : 0;
+                p.mesh.position.set(p.xPos, p.alive ? bob : 0.2, -p.distance);
+                if (p.alive) {
+                    const swing = p.moving ? Math.sin(p.bobPhase) * 0.55 : 0;
+                    p.armL.rotation.x = swing;
+                    p.armR.rotation.x = -swing;
+                    p.legL.rotation.x = -swing * 0.8;
+                    p.legR.rotation.x = swing * 0.8;
+                }
+            }
+
+            // 참가자 간 충돌 방지 적용 (서로 통과 불가)
+            resolvePlayerCollisions();
+
+            // 충돌 보정 후 메시 위치 동기화
+            for (let i = 0; i < players.length; i++) {
+                const p = players[i];
+                if (!p.alive || p.escaped) continue;
+                const bob = p.moving ? Math.abs(Math.sin(p.bobPhase)) * 0.16 : 0;
+                p.mesh.position.set(p.xPos, bob, -p.distance);
+            }
+
+            // HUD 업데이트
+            const distLeft = Math.max(0, GOAL_DISTANCE - player.distance);
+            const playerBlocked = isBlockedByPlayer(player);
+            if (playerBlocked) {
+                distanceText.textContent = `${distLeft.toFixed(1)}m (가려짐)`;
+                distanceText.className = 'text-xl font-black text-yellow-300';
+                btnPush.classList.remove('hidden');
+            } else {
+                distanceText.textContent = `${distLeft.toFixed(1)}m`;
+                distanceText.className = 'text-xl font-black text-white';
+                btnPush.classList.add('hidden');
+            }
+
+            const aliveCount = players.filter(p => p.alive).length;
+            aliveText.textContent = `${aliveCount}/${TOTAL_PLAYERS}`;
+            const mins = Math.floor(remainingTime / 60);
+            const secs = Math.floor(remainingTime % 60);
+            timerText.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function updateCamera() {
+            const target = players[0] ? players[0].mesh.position : new THREE.Vector3(0, 0, 0);
+            const camDist = 9.5;
+            const offsetX = Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+            const offsetY = Math.sin(camPitch) * camDist + 2.5;
+            const offsetZ = Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+
+            camera.position.set(target.x + offsetX, target.y + offsetY, target.z + offsetZ);
+            camera.lookAt(target.x, target.y + 1.8, target.z - 8);
+        }
+
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+            lastTime = timestamp;
+
+            update(dt);
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // 마우스 드래그로 카메라 회전
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button') || e.target.closest('#joystickBase')) return;
+            isDragging = true;
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (joyActive) {
+                updateJoystick(e.clientX, e.clientY);
+                return;
+            }
+            if (!isDragging) return;
+            const dx = e.clientX - prevMouseX;
+            const dy = e.clientY - prevMouseY;
+            camYaw -= dx * 0.006;
+            camPitch = Math.max(0.08, Math.min(1.1, camPitch + dy * 0.005));
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            if (joyActive && joyTouchId === null) resetJoystick();
+        });
+
+        // 가상 조이스틱 제어 함수
+        function updateJoystick(clientX, clientY) {
+            const rect = joystickBase.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxRadius = rect.width / 2 - 18;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxRadius) {
+                dx = (dx / dist) * maxRadius;
+                dy = (dy / dist) * maxRadius;
+            }
+
+            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyX = dx / maxRadius;
+            joyY = -dy / maxRadius; // 위쪽이 +1(전진)
+        }
+
+        function resetJoystick() {
+            joyActive = false;
+            joyTouchId = null;
+            joyX = 0;
+            joyY = 0;
+            joystickKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        // 조이스틱 마우스 & 터치 이벤트
+        joystickBase.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            joyActive = true;
+            joyTouchId = null;
+            updateJoystick(e.clientX, e.clientY);
+        });
+        joystickBase.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            joyActive = true;
+            joyTouchId = touch.identifier;
+            updateJoystick(touch.clientX, touch.clientY);
+        }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            if (!joyActive || joyTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', (e) => {
+            if (!joyActive || joyTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    resetJoystick();
+                    break;
+                }
+            }
+        });
+
+        // 키보드 & 버튼 이벤트
+        window.addEventListener('keydown', e => {
+            keysPressed[e.code] = true;
+            if (e.code === 'Space' && gameState === 'PLAYING') e.preventDefault();
+            if (e.code === 'KeyE' && gameState === 'PLAYING') pushFrontPlayer();
+        });
+        window.addEventListener('keyup', e => { keysPressed[e.code] = false; });
+
+        btnPush.addEventListener('click', pushFrontPlayer);
+
+        btnRun.addEventListener('mousedown', () => isRunning = true);
+        btnRun.addEventListener('mouseup', () => isRunning = false);
+        btnRun.addEventListener('mouseleave', () => isRunning = false);
+        btnRun.addEventListener('touchstart', (e) => { e.preventDefault(); isRunning = true; });
+        btnRun.addEventListener('touchend', (e) => { e.preventDefault(); isRunning = false; });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        window.onload = function() {
+            initThree();
+            initPlayers();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

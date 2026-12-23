@@ -1,0 +1,3148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>시티 체이스 - 오픈월드 3D 술래잡기</title>
+  <!-- Tailwind CSS & Three.js CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1220;
+      font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+    }
+
+    /* 3D 캔버스 컨테이너 */
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 유리 질감 HUD 패널 */
+    .hud-glass {
+      background: rgba(10, 18, 34, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+
+    /* 입체 게임 버튼 */
+    .game-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+      cursor: pointer;
+    }
+    .game-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .game-btn:active {
+      transform: scale(0.96);
+    }
+
+    .skip-btn {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.14s ease, filter 0.14s ease;
+      cursor: pointer;
+    }
+    .skip-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 긴급 경고 펄스 */
+    @keyframes dangerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), inset 0 0 18px rgba(239, 68, 68, 0.25); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0), inset 0 0 28px rgba(239, 68, 68, 0.45); }
+    }
+    .danger-pulse {
+      animation: dangerPulse 1.1s infinite;
+    }
+
+    @keyframes floatToast {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.95); }
+      14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      86% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -10px) scale(0.97); }
+    }
+    .toast-anim {
+      animation: floatToast 2.7s ease forwards;
+    }
+
+    /* 가상 조이스틱 스타일 */
+    #joystick-base {
+      background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.72));
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(56, 189, 248, 0.18);
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      background: radial-gradient(circle at 30% 30%, #38bdf8 0%, #0284c7 65%, #0369a1 100%);
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.65);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      touch-action: none;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .touch-btn.active {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.38);
+      border-color: #38bdf8;
+    }
+
+    /* 화면 공간 추적 마커 */
+    #runner-marker {
+      position: fixed;
+      z-index: 15;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+
+    /* 마지막 30초 붉은 비네트 */
+    #final-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      box-shadow: inset 0 0 80px rgba(239, 68, 68, 0.48);
+    }
+
+    /* 교통법규 위반 사이렌 점멸 */
+    @keyframes sirenFlashBg {
+      0%, 100% { box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.72); }
+      50% { box-shadow: inset 0 0 90px rgba(59, 130, 246, 0.72); }
+    }
+    .penalty-flash {
+      animation: sirenFlashBg 0.35s infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- 3D 씬 컨테이너 -->
+  <div id="game-container"></div>
+
+  <!-- 마지막 30초 경고 비네트 -->
+  <div id="final-vignette"></div>
+
+  <!-- 2D 화면 공간 도망자 추적 마커 -->
+  <div id="runner-marker">
+    <div class="flex flex-col items-center">
+      <div id="marker-arrow" class="text-red-500 text-lg font-black drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] leading-none hidden">▲</div>
+      <div class="px-2.5 py-1 rounded-full bg-red-600/90 border border-red-200/80 shadow-[0_0_16px_rgba(239,68,68,0.9)] flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+        <span class="text-[11px] font-black tracking-tight text-white whitespace-nowrap">도망자 <span id="marker-dist">0m</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 플레이 HUD 오버레이 -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+
+    <!-- 좌측 상단: 실시간 2D 미니맵 -->
+    <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-auto">
+      <div class="hud-glass rounded-2xl p-1.5 sm:p-2">
+        <div class="relative w-[108px] h-[108px] sm:w-[146px] sm:h-[146px] rounded-xl overflow-hidden bg-slate-950 border border-slate-700/70">
+          <canvas id="minimap-canvas" width="160" height="160" class="w-full h-full block"></canvas>
+          <div class="absolute top-1 left-1.5 text-[9px] font-bold text-slate-300/85 bg-slate-900/75 px-1.5 py-0.5 rounded">CITY 5x5</div>
+          <div id="minimap-radar-tag" class="hidden absolute bottom-1 right-1 text-[9px] font-black text-red-200 bg-red-600/90 px-1.5 py-0.5 rounded animate-pulse">LIVE</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상단 중앙: 타이머 & 위치 공개 카운트다운 -->
+    <div class="absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 max-w-[52vw]">
+      <div id="timer-box" class="hud-glass rounded-2xl px-4 py-1.5 sm:px-6 sm:py-2 flex flex-col items-center min-w-[148px] sm:min-w-[205px]">
+        <div id="phase-label" class="text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-sky-300">추격 남은 시간</div>
+        <div id="main-timer" class="font-tech text-2xl sm:text-3xl font-black text-white leading-tight tracking-wider">03:00</div>
+      </div>
+
+      <!-- 위치 공개 상태 배지 -->
+      <div id="reveal-badge" class="hud-glass rounded-full px-3 py-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-slate-200 whitespace-nowrap">
+        <span id="reveal-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="reveal-text">다음 위치 공개까지 15초</span>
+      </div>
+
+      <!-- 30초 선출발 건너뛰기 버튼 -->
+      <button id="skip-headstart-btn" type="button" class="hidden pointer-events-auto skip-btn rounded-full px-4 py-1.5 text-xs sm:text-sm font-black text-white mt-0.5">
+        ⏩ 준비 건너뛰고 바로 추격
+      </button>
+    </div>
+
+    <!-- 우측 상단: 시점 / 조이스틱 / 음소거 컨트롤 -->
+    <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col sm:flex-row gap-1.5 pointer-events-auto">
+      <button id="btn-camera" type="button" class="hud-glass hover:bg-slate-800/90 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold text-slate-100 flex items-center justify-center gap-1 active:scale-95 transition" title="시점 전환 (C)">
+        <span>🎥</span><span class="hidden sm:inline" id="camera-label">추적</span>
+      </button>
+      <button id="btn-joystick-toggle" type="button" class="hud-glass hover:bg-slate-800/90 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold text-slate-100 flex items-center justify-center gap-1 active:scale-95 transition" title="터치 조이스틱 켜기/끄기">
+        <span>🕹️</span><span class="hidden sm:inline">조이스틱</span>
+      </button>
+      <button id="btn-mute" type="button" class="hud-glass hover:bg-slate-800/90 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold text-slate-100 flex items-center justify-center gap-1 active:scale-95 transition" title="사운드 켜기/끄기">
+        <span id="mute-icon">🔊</span>
+      </button>
+    </div>
+
+    <!-- 상단 중앙 알림 토스트 영역 -->
+    <div id="toast-container" class="absolute top-28 sm:top-32 left-1/2 pointer-events-none z-30"></div>
+
+    <!-- 실시간 교통 단속/법규 경고 배너 -->
+    <div id="traffic-warning-banner" class="hidden absolute top-[124px] sm:top-[136px] left-1/2 -translate-x-1/2 pointer-events-none z-25">
+      <div class="hud-glass rounded-full px-4 py-1.5 border-amber-400/80 bg-amber-950/80 flex items-center gap-2 shadow-[0_0_20px_rgba(245,158,11,0.45)]">
+        <span id="traffic-warn-text" class="text-xs sm:text-sm font-black text-amber-200 whitespace-nowrap">⚠️ 교통법규 주의</span>
+      </div>
+    </div>
+
+    <!-- 교통법규 위반 제한시간 감소 알림 오버레이 (주행 방해 없이 상단 표시) -->
+    <div id="penalty-overlay" class="hidden fixed inset-0 z-30 pointer-events-none flex items-start justify-center pt-[118px] sm:pt-[130px] px-4 penalty-flash">
+      <div class="hud-glass rounded-2xl px-5 py-3 border-2 border-red-500/90 bg-slate-950/90 text-center max-w-sm w-full shadow-[0_0_32px_rgba(239,68,68,0.65)]">
+        <div class="flex items-center justify-center gap-2">
+          <span class="text-xl sm:text-2xl">🚨</span>
+          <span class="text-base sm:text-lg font-black text-white">교통법규 위반!</span>
+          <span class="font-tech text-lg sm:text-xl font-black text-red-400 bg-red-500/20 border border-red-400/50 rounded-lg px-2 py-0.5">-10초</span>
+        </div>
+        <div id="penalty-reason" class="text-xs sm:text-sm font-bold text-amber-300 mt-1">신호위반 적발</div>
+      </div>
+    </div>
+
+    <!-- 30초 선출발 중앙 안내 배너 -->
+    <div id="headstart-banner" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none text-center w-[90%] max-w-md">
+      <div class="hud-glass rounded-3xl px-6 py-5 border-amber-400/50">
+        <div class="text-xs font-black tracking-widest uppercase text-amber-300 mb-1">HEAD START PHASE</div>
+        <div class="text-lg sm:text-2xl font-black text-white">도망자가 먼저 도주 중입니다!</div>
+        <div id="headstart-count" class="font-tech text-4xl sm:text-5xl font-black text-amber-400 my-2">30</div>
+        <div class="text-xs sm:text-sm text-slate-300">도망자가 도시 반대편에서 엄폐물 뒤로 숨고 있습니다. 카운트다운 종료 후 엔진이 풀립니다!</div>
+      </div>
+    </div>
+
+    <!-- 좌측 하단: 모바일/태블릿 가상 아날로그 조이스틱 -->
+    <div id="mobile-joystick-wrap" class="hidden absolute bottom-5 left-5 sm:bottom-7 sm:left-7 pointer-events-auto">
+      <div id="joystick-base" class="relative w-[132px] h-[132px] sm:w-[148px] sm:h-[148px] rounded-full flex items-center justify-center">
+        <span class="absolute top-2 text-[10px] font-bold text-sky-200/50 pointer-events-none">▲</span>
+        <span class="absolute bottom-2 text-[10px] font-bold text-sky-200/50 pointer-events-none">▼</span>
+        <span class="absolute left-2.5 text-[10px] font-bold text-sky-200/50 pointer-events-none">◀</span>
+        <span class="absolute right-2.5 text-[10px] font-bold text-sky-200/50 pointer-events-none">▶</span>
+        <div id="joystick-knob" class="w-[56px] h-[56px] sm:w-[62px] sm:h-[62px] rounded-full"></div>
+      </div>
+    </div>
+
+    <!-- 좌측 하단: 데스크톱 키보드 조작 안내 -->
+    <div id="desktop-controls-hint" class="hidden md:flex absolute bottom-5 left-5 hud-glass rounded-2xl px-4 py-2.5 text-xs text-slate-300 gap-3 items-center">
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-tech text-[10px] text-sky-300">WASD</kbd> 주행</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-tech text-[10px] text-sky-300">SPACE</kbd> 드리프트</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-tech text-[10px] text-amber-300">E / Q</kbd> 스킬</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-tech text-[10px] text-slate-200">C</kbd> 시점</span>
+    </div>
+
+    <!-- 우측 하단: 모바일 액션 버튼 + 보유 스킬 카드 & 속도계 -->
+    <div class="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 flex flex-col items-end gap-2.5 pointer-events-none">
+      <div id="mobile-actions-wrap" class="hidden items-center gap-3 pointer-events-auto">
+        <button id="touch-drift-btn" type="button" class="touch-btn w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] rounded-full flex flex-col items-center justify-center text-white">
+          <span class="text-xl leading-none">💨</span>
+          <span class="text-[10px] font-black mt-1 text-slate-200">드리프트</span>
+        </button>
+        <button id="touch-skill-btn" type="button" class="touch-btn w-[72px] h-[72px] sm:w-[80px] sm:h-[80px] rounded-full flex flex-col items-center justify-center border-slate-500/60 opacity-60">
+          <span id="touch-skill-icon" class="text-2xl leading-none">📦</span>
+          <span class="text-[10px] font-black mt-1 text-sky-200">스킬</span>
+        </button>
+      </div>
+
+      <div class="flex items-end gap-2 sm:gap-3 pointer-events-auto">
+        <!-- 1회용 스킬 카드 -->
+        <div id="skill-card" class="hud-glass rounded-2xl p-2.5 sm:p-3 w-[156px] sm:w-[214px] transition-all border-slate-600/50 cursor-pointer active:scale-95" title="클릭 또는 E/Q 키로 스킬 사용">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">보유 1회용 스킬</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-tech text-[9px] sm:text-[10px] font-bold text-sky-300">E / Q</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div id="skill-icon" class="text-xl sm:text-2xl leading-none">📦</div>
+            <div class="min-w-0 flex-1">
+              <div id="skill-name" class="text-xs sm:text-sm font-black text-slate-400 truncate">스킬 없음</div>
+              <div id="skill-desc" class="text-[9px] sm:text-[10px] text-slate-400 truncate">럭키박스를 획득하세요</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 디지털 속도계 -->
+        <div class="hud-glass rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 w-[92px] sm:w-[120px] flex flex-col items-end">
+          <div class="flex items-baseline gap-1">
+            <span id="speed-value" class="font-tech text-2xl sm:text-3xl font-black text-white leading-none">0</span>
+            <span class="text-[9px] sm:text-[10px] font-bold text-sky-400">KM/H</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+            <div id="speed-bar" class="h-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-400 transition-all duration-75" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시작 모달 오버레이 -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="hud-glass rounded-3xl max-w-xl w-full p-5 sm:p-7 border-sky-400/40 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-black tracking-wider">OPEN WORLD 3D TAG</span>
+        <span class="text-xs font-bold text-amber-300">🚓 술래(차량) vs 🏃 AI 도망자(맨몸)</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-2">
+        시티 체이스 <span class="text-sky-400">3D</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        초대형 5x5 오픈월드 도시에서 멀리서 출발하는 AI 도망자를 추격하세요. <strong>교통법규를 어기면 남은 제한시간이 10초 감소</strong>합니다!
+      </p>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-4 text-xs">
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-black text-amber-300 mb-1">⏱️ 원거리 30초 선출발</div>
+          <div class="text-slate-300 leading-snug">도망자는 도시 반대편에서 30초 먼저 도주합니다. 3분 안에 검거하지 못하면 도망자 승리!</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-red-500/40 p-3">
+          <div class="font-black text-red-400 mb-1">🚦 교통법규 위반 = 시간 -10초</div>
+          <div class="text-slate-300 leading-snug">빨간불 신호위반, 단속구간 과속(65km/h 초과), 우측통행 역주행 시 제한시간이 10초 차감됩니다!</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-black text-yellow-300 mb-1">📡 15초 공개 & 🎁 럭키박스</div>
+          <div class="text-slate-300 leading-snug">15초마다 위치 공개(막판 30초 상시) & 황금 ? 박스로 5종 1회용 스킬 획득!</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-3">
+          <div class="font-black text-sky-300 mb-1">🕹️ PC & 모바일 완벽 지원</div>
+          <div class="text-slate-300 leading-snug">터치 기기에서는 가상 조이스틱과 드리프트/스킬 버튼이 자동 활성화됩니다.</div>
+        </div>
+      </div>
+
+      <button id="start-btn" type="button" class="game-btn w-full py-3.5 sm:py-4 rounded-2xl text-base sm:text-lg font-black text-white tracking-wide">
+        🚓 추격전 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 게임 종료 결과 모달 -->
+  <div id="result-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="hud-glass rounded-3xl max-w-md w-full p-6 sm:p-7 text-center border-slate-500/50">
+      <div id="result-emoji" class="text-5xl sm:text-6xl mb-2">🏆</div>
+      <div id="result-badge" class="inline-block px-3 py-1 rounded-full text-xs font-black tracking-widest uppercase mb-2 bg-sky-500/20 text-sky-300 border border-sky-400/40">
+        TAGGER VICTORY
+      </div>
+      <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">도망자 검거 성공!</h2>
+      <p id="result-desc" class="text-xs sm:text-sm text-slate-300 mb-5">제한 시간 안에 AI 도망자를 완벽하게 잡아냈습니다.</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-2.5">
+          <div class="text-[10px] text-slate-400 font-bold">소요 시간</div>
+          <div id="stat-time" class="font-tech text-base sm:text-lg font-black text-white mt-0.5">00:00</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-2.5">
+          <div class="text-[10px] text-slate-400 font-bold">럭키박스</div>
+          <div id="stat-boxes" class="font-tech text-base sm:text-lg font-black text-amber-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-2.5">
+          <div class="text-[10px] text-slate-400 font-bold">스킬 사용</div>
+          <div id="stat-skills" class="font-tech text-base sm:text-lg font-black text-sky-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-2.5">
+          <div class="text-[10px] text-slate-400 font-bold">법규 위반</div>
+          <div id="stat-violations" class="font-tech text-base sm:text-lg font-black text-red-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="restart-btn" type="button" class="game-btn w-full py-3.5 rounded-2xl text-base font-black text-white">
+        🔄 다시 플레이하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 라이브러리 로드 실패 대비 안내 박스 -->
+  <div id="error-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95">
+    <div class="hud-glass rounded-3xl max-w-md w-full p-6 text-center border-red-500/50">
+      <div class="text-4xl mb-2">⚠️</div>
+      <h2 class="text-xl font-black text-red-400 mb-2">3D 엔진 로드 실패</h2>
+      <p id="error-message" class="text-sm text-slate-300 mb-4">네트워크 연결 상태를 확인한 뒤 페이지를 새로고침해 주세요.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Three.js 정상 로드 여부 확인
+      if (typeof THREE === 'undefined') {
+        document.getElementById('error-overlay').classList.remove('hidden');
+        document.getElementById('start-screen').classList.add('hidden');
+        return;
+      }
+
+      // =========================================================================
+      // 1. 게임 상수 및 전역 상태
+      // =========================================================================
+      const WORLD_LIMIT = 176;           // 확장된 5x5 도시 경계 (-176 ~ +176)
+      const HEADSTART_DURATION = 30.0;   // 도망자 30초 선출발
+      const MATCH_DURATION = 180.0;      // 본 게임 3분 (180초)
+      const REVEAL_INTERVAL = 15.0;      // 15초마다 위치 공개
+      const REVEAL_DURATION = 4.0;       // 4초간 공개 유지
+      const FINAL_ALWAYS_REVEAL = 30.0;  // 마지막 30초 상시 공개
+      const CATCH_DISTANCE = 3.4;        // 검거 판정 거리
+      const PENALTY_TIME_DEDUCT = 10.0;  // 교통법규 위반 시 차감되는 제한시간 (10초)
+      const PENALTY_ALERT_DURATION = 1.6;// 위반 경고 배너 표시 시간
+      const SPEED_LIMIT_KMH = 65;        // 과속 단속 구간 제한 속도
+
+      // 럭키박스 1회용 스킬 5종
+      const SKILLS = [
+        {
+          id: 'turbo',
+          icon: '🔥',
+          name: '터보 부스터',
+          desc: '4초간 초고속 질주!',
+          color: 'text-orange-300',
+          border: 'border-orange-400/80'
+        },
+        {
+          id: 'radar',
+          icon: '📡',
+          name: '즉시 레이더',
+          desc: '6초간 도망자 위치 공개',
+          color: 'text-sky-300',
+          border: 'border-sky-400/80'
+        },
+        {
+          id: 'emp',
+          icon: '⚡',
+          name: 'EMP 충격파',
+          desc: '도망자 5초간 50% 둔화',
+          color: 'text-cyan-300',
+          border: 'border-cyan-400/80'
+        },
+        {
+          id: 'freeze',
+          icon: '❄️',
+          name: '추적 빙결 그물',
+          desc: '도망자 2.5초간 정지!',
+          color: 'text-indigo-300',
+          border: 'border-indigo-400/80'
+        },
+        {
+          id: 'jump',
+          icon: '🚀',
+          name: '점프 부스터',
+          desc: '낮은 엄폐물 뛰어넘기!',
+          color: 'text-amber-300',
+          border: 'border-amber-400/80'
+        }
+      ];
+
+      const state = {
+        phase: 'menu',         // 'menu' | 'headstart' | 'playing' | 'ended'
+        headstartTimer: HEADSTART_DURATION,
+        matchTimer: MATCH_DURATION,
+        revealCooldown: REVEAL_INTERVAL,
+        revealActiveTimer: 0,
+        radarSkillTimer: 0,
+        turboTimer: 0,
+        currentSkill: null,
+        boxesCollected: 0,
+        skillsUsed: 0,
+        cameraMode: 0,         // 0: 추적, 1: 광각, 2: 보닛
+        cameraYawOffset: 0,
+        muted: false,
+        joystickEnabled: false,
+        penaltyTimer: 0,
+        penaltyReason: '',
+        penaltyGrace: 0,
+        wrongWayTimer: 0,
+        violations: 0,
+        elapsedTime: 0
+      };
+
+      // =========================================================================
+      // 2. DOM 요소 캐싱
+      // =========================================================================
+      const container = document.getElementById('game-container');
+      const ui = {
+        hud: document.getElementById('hud'),
+        startScreen: document.getElementById('start-screen'),
+        resultScreen: document.getElementById('result-screen'),
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        skipHeadstartBtn: document.getElementById('skip-headstart-btn'),
+        headstartBanner: document.getElementById('headstart-banner'),
+        headstartCount: document.getElementById('headstart-count'),
+        timerBox: document.getElementById('timer-box'),
+        phaseLabel: document.getElementById('phase-label'),
+        mainTimer: document.getElementById('main-timer'),
+        revealBadge: document.getElementById('reveal-badge'),
+        revealDot: document.getElementById('reveal-dot'),
+        revealText: document.getElementById('reveal-text'),
+        finalVignette: document.getElementById('final-vignette'),
+        minimapCanvas: document.getElementById('minimap-canvas'),
+        minimapRadarTag: document.getElementById('minimap-radar-tag'),
+        runnerMarker: document.getElementById('runner-marker'),
+        markerArrow: document.getElementById('marker-arrow'),
+        markerDist: document.getElementById('marker-dist'),
+        toastContainer: document.getElementById('toast-container'),
+        trafficWarnBanner: document.getElementById('traffic-warning-banner'),
+        trafficWarnText: document.getElementById('traffic-warn-text'),
+        penaltyOverlay: document.getElementById('penalty-overlay'),
+        penaltyReason: document.getElementById('penalty-reason'),
+        skillCard: document.getElementById('skill-card'),
+        skillIcon: document.getElementById('skill-icon'),
+        skillName: document.getElementById('skill-name'),
+        skillDesc: document.getElementById('skill-desc'),
+        speedValue: document.getElementById('speed-value'),
+        speedBar: document.getElementById('speed-bar'),
+        btnCamera: document.getElementById('btn-camera'),
+        cameraLabel: document.getElementById('camera-label'),
+        btnJoystickToggle: document.getElementById('btn-joystick-toggle'),
+        btnMute: document.getElementById('btn-mute'),
+        muteIcon: document.getElementById('mute-icon'),
+        mobileJoystickWrap: document.getElementById('mobile-joystick-wrap'),
+        mobileActionsWrap: document.getElementById('mobile-actions-wrap'),
+        desktopHint: document.getElementById('desktop-controls-hint'),
+        joystickBase: document.getElementById('joystick-base'),
+        joystickKnob: document.getElementById('joystick-knob'),
+        touchDriftBtn: document.getElementById('touch-drift-btn'),
+        touchSkillBtn: document.getElementById('touch-skill-btn'),
+        touchSkillIcon: document.getElementById('touch-skill-icon'),
+        resultEmoji: document.getElementById('result-emoji'),
+        resultBadge: document.getElementById('result-badge'),
+        resultTitle: document.getElementById('result-title'),
+        resultDesc: document.getElementById('result-desc'),
+        statTime: document.getElementById('stat-time'),
+        statBoxes: document.getElementById('stat-boxes'),
+        statSkills: document.getElementById('stat-skills'),
+        statViolations: document.getElementById('stat-violations')
+      };
+
+      const minimapCtx = ui.minimapCanvas.getContext('2d');
+
+      // =========================================================================
+      // 3. Web Audio API 절차적 사운드 시스템
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.engineOsc = null;
+          this.engineGain = null;
+          this.started = false;
+        }
+
+        init() {
+          if (this.started) {
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            return;
+          }
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+            this.engineOsc = this.ctx.createOscillator();
+            this.engineGain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 260;
+
+            this.engineOsc.type = 'sawtooth';
+            this.engineOsc.frequency.value = 55;
+            this.engineGain.gain.value = 0.0;
+
+            this.engineOsc.connect(filter);
+            filter.connect(this.engineGain);
+            this.engineGain.connect(this.ctx.destination);
+            this.engineOsc.start();
+            this.started = true;
+          } catch (e) {
+            // 오디오 미지원 환경 무시
+          }
+        }
+
+        updateEngine(speedRatio, active) {
+          if (!this.started || !this.ctx || !this.engineGain) return;
+          const now = this.ctx.currentTime;
+          if (state.muted || !active) {
+            this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+            return;
+          }
+          const freq = 52 + Math.min(1.5, Math.abs(speedRatio)) * 125;
+          const vol = 0.025 + Math.min(1, Math.abs(speedRatio)) * 0.04;
+          this.engineOsc.frequency.setTargetAtTime(freq, now, 0.06);
+          this.engineGain.gain.setTargetAtTime(vol, now, 0.08);
+        }
+
+        playTone(freq, duration, type = 'sine', volume = 0.12, endFreq = null) {
+          if (!this.started || !this.ctx || state.muted) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== null) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (e) {}
+        }
+
+        playRadarPing() {
+          this.playTone(880, 0.22, 'sine', 0.11, 1320);
+          setTimeout(() => this.playTone(1320, 0.28, 'sine', 0.08, 660), 110);
+        }
+
+        playBoxPickup() {
+          this.playTone(523, 0.12, 'triangle', 0.14);
+          setTimeout(() => this.playTone(659, 0.12, 'triangle', 0.14), 80);
+          setTimeout(() => this.playTone(1046, 0.24, 'triangle', 0.15), 160);
+        }
+
+        playSkill(id) {
+          if (id === 'turbo') this.playTone(160, 0.55, 'sawtooth', 0.12, 620);
+          else if (id === 'radar') this.playRadarPing();
+          else if (id === 'emp') this.playTone(480, 0.5, 'square', 0.11, 65);
+          else if (id === 'freeze') this.playTone(1200, 0.4, 'sine', 0.12, 420);
+          else if (id === 'jump') this.playTone(220, 0.35, 'triangle', 0.15, 760);
+        }
+
+        playBump() {
+          this.playTone(110, 0.14, 'square', 0.08, 45);
+        }
+
+        playPenalty() {
+          this.playTone(680, 0.18, 'sawtooth', 0.14, 480);
+          setTimeout(() => this.playTone(520, 0.22, 'sawtooth', 0.14, 340), 170);
+          setTimeout(() => this.playTone(740, 0.24, 'square', 0.11, 420), 360);
+        }
+
+        playEnd(win) {
+          if (win) {
+            [523, 659, 784, 1046].forEach((f, i) => {
+              setTimeout(() => this.playTone(f, 0.25, 'triangle', 0.15), i * 110);
+            });
+          } else {
+            [392, 349, 311, 261].forEach((f, i) => {
+              setTimeout(() => this.playTone(f, 0.28, 'sawtooth', 0.1), i * 130);
+            });
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 4. Three.js 씬, 카메라, 렌더러 및 조명
+      // =========================================================================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7cc4f5);
+      scene.fog = new THREE.FogExp2(0x8ecae6, 0.0028);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 520);
+      camera.position.set(-156, 24, 175);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.86);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.05);
+      sunLight.position.set(80, 130, 65);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 20;
+      sunLight.shadow.camera.far = 320;
+      const shadowRange = 95;
+      sunLight.shadow.camera.left = -shadowRange;
+      sunLight.shadow.camera.right = shadowRange;
+      sunLight.shadow.camera.top = shadowRange;
+      sunLight.shadow.camera.bottom = -shadowRange;
+      scene.add(sunLight);
+      scene.add(sunLight.target);
+
+      // =========================================================================
+      // 5. 확장된 5x5 오픈월드 도시, 엄폐물, 신호등, 과속단속 구간 생성
+      // =========================================================================
+      const obstacles = [];
+      const parkZones = [];
+      const trafficIntersections = [];
+      const speedZones = [];
+      const roadLines = [-160, -96, -32, 32, 96, 160];
+
+      function createBuildingTexture(baseHex, accentHex) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = baseHex;
+          ctx.fillRect(0, 0, 128, 256);
+
+          ctx.fillStyle = 'rgba(0,0,0,0.16)';
+          for (let y = 0; y < 256; y += 24) {
+            ctx.fillRect(0, y, 128, 3);
+          }
+
+          for (let y = 6; y < 246; y += 24) {
+            for (let x = 8; x < 120; x += 22) {
+              const lit = Math.random() > 0.35;
+              ctx.fillStyle = lit ? accentHex : '#1e293b';
+              ctx.fillRect(x, y, 14, 14);
+            }
+          }
+
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          return tex;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function addObstacleBox(cx, cz, w, h, d, material, type = 'building', mapColor = '#475569') {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        mesh.position.set(cx, h / 2, cz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+
+        obstacles.push({
+          minX: cx - w / 2,
+          maxX: cx + w / 2,
+          minZ: cz - d / 2,
+          maxZ: cz + d / 2,
+          height: h,
+          type,
+          color: mapColor
+        });
+        return mesh;
+      }
+
+      function buildCity() {
+        // 지면 베이스
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // 6x6 아스팔트 주 도로
+        const roadMat = new THREE.MeshLambertMaterial({ color: 0x262f3f });
+        const laneMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+        roadLines.forEach((pos) => {
+          const vRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 356), roadMat);
+          vRoad.rotation.x = -Math.PI / 2;
+          vRoad.position.set(pos, 0.04, 0);
+          vRoad.receiveShadow = true;
+          scene.add(vRoad);
+
+          const hRoad = new THREE.Mesh(new THREE.PlaneGeometry(356, 14), roadMat);
+          hRoad.rotation.x = -Math.PI / 2;
+          hRoad.position.set(0, 0.045, pos);
+          hRoad.receiveShadow = true;
+          scene.add(hRoad);
+
+          // 중앙 노란 점선 (우측통행 기준선)
+          for (let s = -168; s <= 168; s += 10) {
+            const onCross = roadLines.some((r) => Math.abs(s - r) < 9);
+            if (onCross) continue;
+
+            const vDash = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 4.8), laneMat);
+            vDash.rotation.x = -Math.PI / 2;
+            vDash.position.set(pos, 0.06, s);
+            scene.add(vDash);
+
+            const hDash = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.5), laneMat);
+            hDash.rotation.x = -Math.PI / 2;
+            hDash.position.set(s, 0.06, pos);
+            scene.add(hDash);
+          }
+        });
+
+        // 빌딩 텍스처 팔레트
+        const bldgSpecs = [
+          { base: '#3b4d6b', win: '#bae6fd' },
+          { base: '#475569', win: '#fde68a' },
+          { base: '#334155', win: '#7dd3fc' },
+          { base: '#64748b', win: '#e0f2fe' },
+          { base: '#4b5563', win: '#fcd34d' },
+          { base: '#52525b', win: '#cbd5e1' }
+        ];
+        const bldgMats = bldgSpecs.map((spec) => {
+          const tex = createBuildingTexture(spec.base, spec.win);
+          return new THREE.MeshLambertMaterial({
+            color: tex ? 0xffffff : spec.base,
+            map: tex || null
+          });
+        });
+        const roofMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+        // 5x5 도시 블록 (총 25개 블록: 공원 5곳 + 도심 빌딩 블록 20곳)
+        const blockCenters = [-128, -64, 0, 64, 128];
+        let bldgIndex = 0;
+
+        for (const bx of blockCenters) {
+          for (const bz of blockCenters) {
+            const isPark =
+              (bx === 0 && bz === 0) ||
+              (bx === -64 && bz === -64) ||
+              (bx === 64 && bz === 64) ||
+              (bx === -128 && bz === 128) ||
+              (bx === 128 && bz === -128);
+
+            if (isPark) {
+              buildParkBlock(bx, bz);
+            } else {
+              const offsets = [
+                [-11.5, -11.5],
+                [11.5, -11.5],
+                [-11.5, 11.5],
+                [11.5, 11.5]
+              ];
+
+              offsets.forEach(([ox, oz]) => {
+                const w = 15 + ((bldgIndex * 7) % 3);
+                const d = 15 + ((bldgIndex * 5) % 3);
+                const h = 15 + ((bldgIndex * 11) % 26);
+                const mat = bldgMats[bldgIndex % bldgMats.length];
+                addObstacleBox(bx + ox, bz + oz, w, h, d, mat, 'building', '#475569');
+
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(w - 1.2, 0.8, d - 1.2), roofMat);
+                roof.position.set(bx + ox, h + 0.4, bz + oz);
+                scene.add(roof);
+                bldgIndex++;
+              });
+
+              // 십자 골목 중앙 낮은 컨테이너 엄폐물
+              const containerMat = new THREE.MeshLambertMaterial({
+                color: bldgIndex % 2 === 0 ? 0xd97706 : 0x0284c7
+              });
+              addObstacleBox(bx, bz, 3.2, 2.0, 5.8, containerMat, 'low', '#f59e0b');
+            }
+          }
+        }
+
+        // 외곽 바리케이드, 주차 차량, 컨테이너 엄폐물
+        const barricadeMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+        const crateMat = new THREE.MeshLambertMaterial({ color: 0xea580c });
+        const parkedColors = [0x64748b, 0x2563eb, 0x16a34a, 0xca8a04, 0xdc2626];
+
+        const barricadeSpots = [
+          [-160, -64, 5.0, 1.3, 1.2],
+          [160, 64, 5.0, 1.3, 1.2],
+          [-64, 160, 1.2, 1.3, 5.0],
+          [64, -160, 1.2, 1.3, 5.0],
+          [-160, 64, 5.0, 1.3, 1.2],
+          [160, -64, 5.0, 1.3, 1.2],
+          [0, -160, 1.2, 1.3, 5.0],
+          [0, 160, 1.2, 1.3, 5.0]
+        ];
+        barricadeSpots.forEach(([x, z, w, h, d]) => {
+          addObstacleBox(x, z, w, h, d, barricadeMat, 'low', '#ef4444');
+        });
+
+        const parkedSpots = [
+          [-26, -14, true], [26, 14, true],
+          [-14, -26, false], [14, 26, false],
+          [-90, 48, true], [90, -48, true],
+          [48, -90, false], [-48, 90, false],
+          [-154, -12, true], [154, 12, true],
+          [-112, -154, false], [112, 154, false]
+        ];
+        parkedSpots.forEach(([x, z, vertical], idx) => {
+          const w = vertical ? 2.4 : 4.8;
+          const d = vertical ? 4.8 : 2.4;
+          const mat = new THREE.MeshLambertMaterial({ color: parkedColors[idx % parkedColors.length] });
+          addObstacleBox(x, z, w, 1.5, d, mat, 'low', '#94a3b8');
+          const cab = new THREE.Mesh(
+            new THREE.BoxGeometry(w * 0.8, 0.7, d * 0.55),
+            new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+          );
+          cab.position.set(x, 1.85, z);
+          scene.add(cab);
+        });
+
+        const containerSpots = [
+          [-48, -168, 7.0, 2.8, 3.0],
+          [48, 168, 7.0, 2.8, 3.0],
+          [-168, -48, 3.0, 2.8, 7.0],
+          [168, 48, 3.0, 2.8, 7.0],
+          [-112, 168, 7.0, 2.8, 3.0],
+          [112, -168, 7.0, 2.8, 3.0]
+        ];
+        containerSpots.forEach(([x, z, w, h, d]) => {
+          addObstacleBox(x, z, w, h, d, crateMat, 'cover', '#ea580c');
+        });
+
+        // 외곽 도시 경계벽 (±180)
+        const wallMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const wallGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const wallSpan = 364;
+        const wallDist = 180;
+
+        [
+          [0, -wallDist, wallSpan, 7, 4],
+          [0, wallDist, wallSpan, 7, 4],
+          [-wallDist, 0, 4, 7, wallSpan],
+          [wallDist, 0, 4, 7, wallSpan]
+        ].forEach(([x, z, w, h, d]) => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+          mesh.position.set(x, h / 2, z);
+          scene.add(mesh);
+
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.45, d + 0.2), wallGlowMat);
+          strip.position.set(x, h + 0.25, z);
+          scene.add(strip);
+        });
+      }
+
+      // 공원 블록 생성 (잔디, 산책로, 중앙 분수대, 나무, 벤치 엄폐물)
+      function buildParkBlock(bx, bz) {
+        const parkSize = 46;
+        parkZones.push({ cx: bx, cz: bz, size: parkSize });
+
+        const grassMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+        const grass = new THREE.Mesh(new THREE.PlaneGeometry(parkSize, parkSize), grassMat);
+        grass.rotation.x = -Math.PI / 2;
+        grass.position.set(bx, 0.055, bz);
+        grass.receiveShadow = true;
+        scene.add(grass);
+
+        // 십자 산책로
+        const pathMat = new THREE.MeshLambertMaterial({ color: 0xd6d3d1 });
+        const path1 = new THREE.Mesh(new THREE.PlaneGeometry(5.5, parkSize), pathMat);
+        path1.rotation.x = -Math.PI / 2;
+        path1.position.set(bx, 0.065, bz);
+        scene.add(path1);
+
+        const path2 = new THREE.Mesh(new THREE.PlaneGeometry(parkSize, 5.5), pathMat);
+        path2.rotation.x = -Math.PI / 2;
+        path2.position.set(bx, 0.066, bz);
+        scene.add(path2);
+
+        // 중앙 분수대 엄폐물
+        const stoneMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+        const waterMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+        addObstacleBox(bx, bz, 6.2, 1.3, 6.2, stoneMat, 'low', '#38bdf8');
+
+        const water = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.25, 5.0), waterMat);
+        water.position.set(bx, 1.32, bz);
+        scene.add(water);
+
+        const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 2.2, 10), stoneMat);
+        spout.position.set(bx, 2.1, bz);
+        spout.castShadow = true;
+        scene.add(spout);
+
+        // 공원 모서리 나무 4그루
+        const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+        const leafMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+        [
+          [-14, -14],
+          [14, -14],
+          [-14, 14],
+          [14, 14]
+        ].forEach(([tx, tz]) => {
+          const x = bx + tx;
+          const z = bz + tz;
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.2, 8), trunkMat);
+          trunk.position.set(x, 1.6, z);
+          trunk.castShadow = true;
+          scene.add(trunk);
+
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(2.7, 5.4, 9), leafMat);
+          crown.position.set(x, 5.0, z);
+          crown.castShadow = true;
+          scene.add(crown);
+
+          obstacles.push({
+            minX: x - 0.85,
+            maxX: x + 0.85,
+            minZ: z - 0.85,
+            maxZ: z + 0.85,
+            height: 6.0,
+            type: 'tree',
+            color: '#16a34a'
+          });
+        });
+
+        // 공원 벤치 엄폐물 4개
+        const benchMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+        [
+          [0, -13, 4.4, 1.0, 1.2],
+          [0, 13, 4.4, 1.0, 1.2],
+          [-13, 0, 1.2, 1.0, 4.4],
+          [13, 0, 1.2, 1.0, 4.4]
+        ].forEach(([ox, oz, w, h, d]) => {
+          addObstacleBox(bx + ox, bz + oz, w, h, d, benchMat, 'low', '#d97706');
+        });
+      }
+
+      // 과속 단속 구간 표지판 텍스처 생성
+      function createSpeedSignTexture() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 256;
+          c.height = 96;
+          const ctx = c.getContext('2d');
+
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(0, 0, 256, 96);
+          ctx.strokeStyle = '#111827';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(4, 4, 248, 88);
+
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(54, 48, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(54, 48, 22, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#111827';
+          ctx.font = '900 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(SPEED_LIMIT_KMH), 54, 50);
+
+          ctx.fillStyle = '#111827';
+          ctx.font = '900 26px sans-serif';
+          ctx.fillText('LIMIT 65', 166, 38);
+          ctx.font = '700 16px sans-serif';
+          ctx.fillText('과속 단속 구간', 166, 68);
+
+          return new THREE.CanvasTexture(c);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // 현실적인 3D 교차로 신호등(주요 간선도로 8곳, 4면 3색 신호등 + 횡단보도) & 과속 단속 구간(6곳) 생성
+      function buildTrafficSystem() {
+        const poleMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const housingMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+        const whiteRoadMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+        const bulbGeo = new THREE.SphereGeometry(0.28, 10, 8);
+
+        // 주요 간선도로 교차로 8곳 (도심 중앙 4곳 + 외곽 주요 허브 4곳, 동시/연동 신호 적용)
+        const majorIntersections = [
+          { x: -32, z: -32, wave: 0.0 },
+          { x:  32, z: -32, wave: 0.0 },
+          { x: -32, z:  32, wave: 1.5 },
+          { x:  32, z:  32, wave: 1.5 },
+          { x: -96, z: -96, wave: 0.0 },
+          { x:  96, z: -96, wave: 0.0 },
+          { x: -96, z:  96, wave: 1.5 },
+          { x:  96, z:  96, wave: 1.5 }
+        ];
+
+        // 횡단보도(제브라 스트라이프) 생성 헬퍼
+        function addCrosswalk(cx, cz, horizontalRoad) {
+          for (let offset = -5.2; offset <= 5.2; offset += 2.08) {
+            const stripe = new THREE.Mesh(
+              new THREE.PlaneGeometry(horizontalRoad ? 2.1 : 1.05, horizontalRoad ? 1.05 : 2.1),
+              whiteRoadMat
+            );
+            stripe.rotation.x = -Math.PI / 2;
+            stripe.position.set(
+              horizontalRoad ? cx : cx + offset,
+              0.075,
+              horizontalRoad ? cz + offset : cz
+            );
+            scene.add(stripe);
+          }
+        }
+
+        // L자형 도로 횡단 기둥 + 3색(빨강-노랑-초록) 신호등 헤드 설치 헬퍼
+        function addSignalAssembly(poleX, poleZ, armDirX, armDirZ, faceDirX, faceDirZ, redMat, yellowMat, greenMat) {
+          // 수직 기둥 (인도 모서리)
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 6.7, 8), poleMat);
+          pole.position.set(poleX, 3.35, poleZ);
+          scene.add(pole);
+
+          // 차로 위로 뻗는 수평 캔틸레버 암
+          const armLen = 5.4;
+          const armX = poleX + armDirX * (armLen / 2);
+          const armZ = poleZ + armDirZ * (armLen / 2);
+          const armGeo = armDirX !== 0
+            ? new THREE.BoxGeometry(armLen, 0.24, 0.24)
+            : new THREE.BoxGeometry(0.24, 0.24, armLen);
+          const arm = new THREE.Mesh(armGeo, poleMat);
+          arm.position.set(armX, 6.45, armZ);
+          scene.add(arm);
+
+          // 3색 신호등 블랙 하우징 (차로 중앙 상단)
+          const headX = poleX + armDirX * 4.4;
+          const headZ = poleZ + armDirZ * 4.4;
+          const isFacingZ = faceDirZ !== 0;
+          const housing = new THREE.Mesh(
+            new THREE.BoxGeometry(isFacingZ ? 3.2 : 0.65, 1.05, isFacingZ ? 0.65 : 3.2),
+            housingMat
+          );
+          housing.position.set(headX, 6.35, headZ);
+          scene.add(housing);
+
+          // 한국 도로 기준 좌→우(빨강·노랑·초록) 3구 램프 배치
+          const rightAxisX = -faceDirZ;
+          const rightAxisZ = faceDirX;
+          const mats = [redMat, yellowMat, greenMat];
+          const offsets = [-0.95, 0, 0.95];
+
+          for (let i = 0; i < 3; i++) {
+            const bulb = new THREE.Mesh(bulbGeo, mats[i]);
+            bulb.position.set(
+              headX + rightAxisX * offsets[i] + faceDirX * 0.34,
+              6.35,
+              headZ + rightAxisZ * offsets[i] + faceDirZ * 0.34
+            );
+            scene.add(bulb);
+          }
+        }
+
+        majorIntersections.forEach(({ x: ix, z: iz, wave }) => {
+          // 남북(NS) / 동서(EW) 3구 램프 + 바닥 LED 신호선 머티리얼
+          const nsRedMat = new THREE.MeshBasicMaterial({ color: 0x3a0d0d });
+          const nsYellowMat = new THREE.MeshBasicMaterial({ color: 0x3b310a });
+          const nsGreenMat = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
+          const nsStripMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+          const ewRedMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+          const ewYellowMat = new THREE.MeshBasicMaterial({ color: 0x3b310a });
+          const ewGreenMat = new THREE.MeshBasicMaterial({ color: 0x0a3818 });
+          const ewStripMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+          // 4방향 횡단보도
+          addCrosswalk(ix, iz - 7.8, false);
+          addCrosswalk(ix, iz + 7.8, false);
+          addCrosswalk(ix - 7.8, iz, true);
+          addCrosswalk(ix + 7.8, iz, true);
+
+          // 우측통행 차선 전용 흰색 정지선 + 스마트 바닥신호등 LED 바
+          const stopConfigs = [
+            // 북행(남→북): 우측 차선(+X), 정지선 +Z
+            { x: ix + 3.55, z: iz + 9.6, w: 6.1, d: 0.75, stripMat: nsStripMat, dz: -0.45, dx: 0 },
+            // 남행(북→남): 우측 차선(-X), 정지선 -Z
+            { x: ix - 3.55, z: iz - 9.6, w: 6.1, d: 0.75, stripMat: nsStripMat, dz: 0.45, dx: 0 },
+            // 동행(서→동): 우측 차선(+Z), 정지선 -X
+            { x: ix - 9.6, z: iz + 3.55, w: 0.75, d: 6.1, stripMat: ewStripMat, dz: 0, dx: 0.45 },
+            // 서행(동→서): 우측 차선(-Z), 정지선 +X
+            { x: ix + 9.6, z: iz - 3.55, w: 0.75, d: 6.1, stripMat: ewStripMat, dz: 0, dx: -0.45 }
+          ];
+
+          stopConfigs.forEach((sc) => {
+            const line = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.d), whiteRoadMat);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(sc.x, 0.08, sc.z);
+            scene.add(line);
+
+            const led = new THREE.Mesh(
+              new THREE.PlaneGeometry(sc.w > sc.d ? sc.w : 0.34, sc.d > sc.w ? sc.d : 0.34),
+              sc.stripMat
+            );
+            led.rotation.x = -Math.PI / 2;
+            led.position.set(sc.x + sc.dx, 0.085, sc.z + sc.dz);
+            scene.add(led);
+          });
+
+          // 4개 모서리에 건너편 우측 기준 현실적인 3색 신호등 설치
+          // 1) 북행 운전자용 (건너편 북동 모서리, +Z 방향을 바라봄)
+          addSignalAssembly(ix + 8.0, iz - 8.0, -1, 0, 0, 1, nsRedMat, nsYellowMat, nsGreenMat);
+          // 2) 남행 운전자용 (건너편 남서 모서리, -Z 방향을 바라봄)
+          addSignalAssembly(ix - 8.0, iz + 8.0, 1, 0, 0, -1, nsRedMat, nsYellowMat, nsGreenMat);
+          // 3) 동행 운전자용 (건너편 남동 모서리, -X 방향을 바라봄)
+          addSignalAssembly(ix + 8.0, iz + 8.0, 0, -1, -1, 0, ewRedMat, ewYellowMat, ewGreenMat);
+          // 4) 서행 운전자용 (건너편 북서 모서리, +X 방향을 바라봄)
+          addSignalAssembly(ix - 8.0, iz - 8.0, 0, 1, 1, 0, ewRedMat, ewYellowMat, ewGreenMat);
+
+          trafficIntersections.push({
+            x: ix,
+            z: iz,
+            offset: wave,
+            nsRedMat,
+            nsYellowMat,
+            nsGreenMat,
+            nsStripMat,
+            ewRedMat,
+            ewYellowMat,
+            ewGreenMat,
+            ewStripMat,
+            nsState: 'green',
+            ewState: 'red'
+          });
+        });
+
+        // 과속 단속 구간 6곳
+        const signTex = createSpeedSignTexture();
+        const zoneSurfaceMat = new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.34
+        });
+        const gantryMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+        const signMat = new THREE.MeshBasicMaterial({
+          color: signTex ? 0xffffff : 0xfacc15,
+          map: signTex || null
+        });
+
+        [
+          { cx: -32, cz: -64, vertical: true, len: 34 },
+          { cx: 32, cz: 64, vertical: true, len: 34 },
+          { cx: 64, cz: -32, vertical: false, len: 34 },
+          { cx: -64, cz: 32, vertical: false, len: 34 },
+          { cx: -96, cz: 0, vertical: true, len: 34 },
+          { cx: 96, cz: 0, vertical: true, len: 34 }
+        ].forEach((sz) => {
+          const w = sz.vertical ? 13.4 : sz.len;
+          const d = sz.vertical ? sz.len : 13.4;
+
+          const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, d), zoneSurfaceMat);
+          strip.rotation.x = -Math.PI / 2;
+          strip.position.set(sz.cx, 0.08, sz.cz);
+          scene.add(strip);
+
+          const leftP = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.8, 0.6), gantryMat);
+          const rightP = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.8, 0.6), gantryMat);
+          const topBar = new THREE.Mesh(
+            new THREE.BoxGeometry(sz.vertical ? 15.2 : 0.7, 0.7, sz.vertical ? 0.7 : 15.2),
+            gantryMat
+          );
+          const signBoard = new THREE.Mesh(
+            new THREE.BoxGeometry(sz.vertical ? 5.6 : 0.4, 2.0, sz.vertical ? 0.4 : 5.6),
+            signMat
+          );
+
+          if (sz.vertical) {
+            leftP.position.set(sz.cx - 7.4, 3.4, sz.cz);
+            rightP.position.set(sz.cx + 7.4, 3.4, sz.cz);
+          } else {
+            leftP.position.set(sz.cx, 3.4, sz.cz - 7.4);
+            rightP.position.set(sz.cx, 3.4, sz.cz + 7.4);
+          }
+          topBar.position.set(sz.cx, 6.8, sz.cz);
+          signBoard.position.set(sz.cx, 7.1, sz.cz);
+          scene.add(leftP, rightP, topBar, signBoard);
+
+          speedZones.push({
+            minX: sz.cx - w / 2,
+            maxX: sz.cx + w / 2,
+            minZ: sz.cz - d / 2,
+            maxZ: sz.cz + d / 2,
+            cx: sz.cx,
+            cz: sz.cz,
+            w,
+            d
+          });
+        });
+      }
+
+      // =========================================================================
+      // 6. 술래 차량 (플레이어) 생성
+      // =========================================================================
+      const playerCar = {
+        mesh: null,
+        wheels: [],
+        sirenRed: null,
+        sirenBlue: null,
+        x: -156.8,
+        y: 0,
+        z: 148,
+        vy: 0,
+        angle: Math.PI, // 북쪽(-Z) 우측 차선 시작
+        speed: 0,
+        steerAngle: 0,
+        radius: 1.85
+      };
+
+      function buildPlayerCar() {
+        const group = new THREE.Group();
+
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+        const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+        const glassMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.85, 4.7), bodyMat);
+        chassis.position.y = 0.72;
+        chassis.castShadow = true;
+        group.add(chassis);
+
+        const doorStripe = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 2.1), whiteMat);
+        doorStripe.position.set(0, 0.75, -0.1);
+        group.add(doorStripe);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.72, 2.3), whiteMat);
+        cabin.position.set(0, 1.45, -0.2);
+        cabin.castShadow = true;
+        group.add(cabin);
+
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.52, 2.36), glassMat);
+        windshield.position.set(0, 1.42, -0.2);
+        group.add(windshield);
+
+        // 헤드라이트 (+Z 전방)
+        const headMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.12), headMat);
+        hl1.position.set(-0.75, 0.75, 2.36);
+        const hl2 = hl1.clone();
+        hl2.position.x = 0.75;
+        group.add(hl1, hl2);
+
+        // 테일라이트
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const tl1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.12), tailMat);
+        tl1.position.set(-0.75, 0.78, -2.36);
+        const tl2 = tl1.clone();
+        tl2.position.x = 0.75;
+        group.add(tl1, tl2);
+
+        // 경찰 경광등
+        const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.35), bodyMat);
+        barBase.position.set(0, 1.88, -0.1);
+        group.add(barBase);
+
+        const redMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+        const blueMat = new THREE.MeshBasicMaterial({ color: 0x2288ff });
+        playerCar.sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.32), redMat);
+        playerCar.sirenRed.position.set(-0.36, 1.98, -0.1);
+        playerCar.sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.32), blueMat);
+        playerCar.sirenBlue.position.set(0.36, 1.98, -0.1);
+        group.add(playerCar.sirenRed, playerCar.sirenBlue);
+
+        // 바퀴 4개
+        const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.38, 12);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+        playerCar.wheels = [];
+        [
+          [-1.22, 0.45, 1.45],
+          [1.22, 0.45, 1.45],
+          [-1.22, 0.45, -1.45],
+          [1.22, 0.45, -1.45]
+        ].forEach(([wx, wy, wz]) => {
+          const w = new THREE.Mesh(wheelGeo, wheelMat);
+          w.position.set(wx, wy, wz);
+          group.add(w);
+          playerCar.wheels.push(w);
+        });
+
+        scene.add(group);
+        playerCar.mesh = group;
+        syncPlayerMesh();
+      }
+
+      function syncPlayerMesh() {
+        if (!playerCar.mesh) return;
+        playerCar.mesh.position.set(playerCar.x, playerCar.y, playerCar.z);
+        playerCar.mesh.rotation.y = playerCar.angle;
+      }
+
+      // =========================================================================
+      // 7. AI 도망자 (맨몸 러너) + 위치 공개 빛기둥 + EMP 파동
+      // =========================================================================
+      const runner = {
+        mesh: null,
+        leftLeg: null,
+        rightLeg: null,
+        leftArm: null,
+        rightArm: null,
+        beacon: null,
+        beaconRing: null,
+        freezeShell: null,
+        x: 128,
+        z: -148,
+        vx: 0,
+        vz: -1,
+        angle: Math.PI,
+        baseSpeed: 17.6,
+        radius: 0.72,
+        runCycle: 0,
+        slowTimer: 0,
+        freezeTimer: 0,
+        wanderAngle: 0,
+        wanderTimer: 0,
+        stuckTimer: 0,
+        lastCheckX: 128,
+        lastCheckZ: -148
+      };
+
+      let empWaveMesh = null;
+
+      function buildRunner() {
+        const group = new THREE.Group();
+
+        const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+        const jacketMat = new THREE.MeshLambertMaterial({ color: 0xf43f5e });
+        const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const packMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), skinMat);
+        head.position.y = 2.02;
+        head.castShadow = true;
+        group.add(head);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.45), jacketMat);
+        torso.position.y = 1.32;
+        torso.castShadow = true;
+        group.add(torso);
+
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.28), packMat);
+        pack.position.set(0, 1.35, -0.32);
+        group.add(pack);
+
+        const limbGeo = new THREE.BoxGeometry(0.24, 0.78, 0.24);
+        runner.leftLeg = new THREE.Mesh(limbGeo, pantsMat);
+        runner.leftLeg.position.set(-0.2, 0.48, 0);
+        runner.rightLeg = new THREE.Mesh(limbGeo, pantsMat);
+        runner.rightLeg.position.set(0.2, 0.48, 0);
+
+        runner.leftArm = new THREE.Mesh(limbGeo, jacketMat);
+        runner.leftArm.position.set(-0.52, 1.32, 0);
+        runner.rightArm = new THREE.Mesh(limbGeo, jacketMat);
+        runner.rightArm.position.set(0.52, 1.32, 0);
+
+        group.add(runner.leftLeg, runner.rightLeg, runner.leftArm, runner.rightArm);
+
+        runner.freezeShell = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.35, 0),
+          new THREE.MeshBasicMaterial({
+            color: 0x67e8f9,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.9
+          })
+        );
+        runner.freezeShell.position.y = 1.2;
+        runner.freezeShell.visible = false;
+        group.add(runner.freezeShell);
+
+        scene.add(group);
+        runner.mesh = group;
+        runner.mesh.position.set(runner.x, 0, runner.z);
+
+        // 위치 공개용 거대 붉은 빛기둥
+        const beaconGeo = new THREE.CylinderGeometry(1.1, 1.9, 95, 16, 1, true);
+        const beaconMat = new THREE.MeshBasicMaterial({
+          color: 0xff2a2a,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        runner.beacon = new THREE.Mesh(beaconGeo, beaconMat);
+        runner.beacon.position.set(runner.x, 47.5, runner.z);
+        runner.beacon.visible = false;
+        scene.add(runner.beacon);
+
+        // 바닥 레이더 링
+        const ringGeo = new THREE.RingGeometry(2.0, 3.0, 28);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xef4444,
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide
+        });
+        runner.beaconRing = new THREE.Mesh(ringGeo, ringMat);
+        runner.beaconRing.position.set(runner.x, 0.16, runner.z);
+        runner.beaconRing.visible = false;
+        scene.add(runner.beaconRing);
+
+        // EMP 광역 충격파 링
+        const empGeo = new THREE.RingGeometry(1.5, 2.8, 32);
+        empGeo.rotateX(-Math.PI / 2);
+        empWaveMesh = new THREE.Mesh(
+          empGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0x22d3ee,
+            transparent: true,
+            opacity: 0.85,
+            side: THREE.DoubleSide
+          })
+        );
+        empWaveMesh.visible = false;
+        empWaveMesh.userData = { active: false, scale: 1 };
+        scene.add(empWaveMesh);
+      }
+
+      // =========================================================================
+      // 8. 럭키박스 (? 황금 큐브) 22곳 생성
+      // =========================================================================
+      const luckyBoxes = [];
+
+      function createQuestionTexture() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 128;
+          const ctx = c.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, 128, 128);
+          grad.addColorStop(0, '#fde047');
+          grad.addColorStop(1, '#f59e0b');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 128, 128);
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(8, 8, 112, 112);
+
+          ctx.fillStyle = '#78350f';
+          ctx.font = '900 84px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('?', 64, 70);
+
+          return new THREE.CanvasTexture(c);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function buildLuckyBoxes() {
+        const qTex = createQuestionTexture();
+        const boxGeo = new THREE.BoxGeometry(2.1, 2.1, 2.1);
+        const boxMat = new THREE.MeshLambertMaterial({
+          color: qTex ? 0xffffff : 0xfacc15,
+          map: qTex || null,
+          emissive: 0x78350f,
+          emissiveIntensity: 0.35
+        });
+
+        const ringGeo = new THREE.RingGeometry(1.4, 1.9, 20);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0.65,
+          side: THREE.DoubleSide
+        });
+
+        // 5x5 도시 전역 22곳 배치 (교차로 주변, 공원 입구, 외곽 도로)
+        const boxSpots = [
+          [-160, 96], [-160, -32], [-160, -128],
+          [160, 128], [160, 32], [160, -96],
+          [-96, 160], [32, 160], [-32, -160], [96, -160],
+          [-96, 96], [96, 96], [-96, -96], [96, -96],
+          [-32, 0], [32, 0], [0, -32], [0, 32],
+          [-64, -84], [64, 84], [-128, 108], [128, -108]
+        ];
+
+        boxSpots.forEach(([x, z], idx) => {
+          const mesh = new THREE.Mesh(boxGeo, boxMat);
+          mesh.position.set(x, 1.7, z);
+          mesh.castShadow = true;
+          scene.add(mesh);
+
+          const glowRing = new THREE.Mesh(ringGeo, ringMat);
+          glowRing.position.set(x, 0.12, z);
+          scene.add(glowRing);
+
+          luckyBoxes.push({
+            x,
+            z,
+            mesh,
+            glowRing,
+            active: true,
+            respawnTimer: 0,
+            phase: idx * 0.7
+          });
+        });
+      }
+
+      // =========================================================================
+      // 9. 파티클 이펙트 시스템
+      // =========================================================================
+      const particles = [];
+      const particleGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+      const particleMatCache = {};
+
+      function getParticleMat(colorHex) {
+        if (!particleMatCache[colorHex]) {
+          particleMatCache[colorHex] = new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.9
+          });
+        }
+        return particleMatCache[colorHex];
+      }
+
+      function spawnParticles(x, y, z, colorHex, count = 8) {
+        for (let i = 0; i < count; i++) {
+          if (particles.length >= 120) {
+            const old = particles.shift();
+            scene.remove(old.mesh);
+          }
+          const mesh = new THREE.Mesh(particleGeo, getParticleMat(colorHex));
+          mesh.position.set(x, y, z);
+          scene.add(mesh);
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 2.5 + Math.random() * 6.5;
+          particles.push({
+            mesh,
+            vx: Math.cos(ang) * spd,
+            vy: 2.5 + Math.random() * 5.0,
+            vz: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y = Math.max(0.15, p.mesh.position.y + p.vy * dt);
+          p.mesh.position.z += p.vz * dt;
+          const s = Math.max(0.1, p.life / p.maxLife);
+          p.mesh.scale.set(s, s, s);
+        }
+      }
+
+      // =========================================================================
+      // 10. AABB 슬라이딩 충돌 처리 & 장애물 판정
+      // =========================================================================
+      function resolveCollisions(entity, radius, yHeight = 0) {
+        let hit = false;
+
+        const limit = WORLD_LIMIT - radius;
+        if (entity.x < -limit) { entity.x = -limit; hit = true; }
+        else if (entity.x > limit) { entity.x = limit; hit = true; }
+        if (entity.z < -limit) { entity.z = -limit; hit = true; }
+        else if (entity.z > limit) { entity.z = limit; hit = true; }
+
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (yHeight > ob.height + 0.1) continue;
+
+          const closestX = Math.max(ob.minX, Math.min(entity.x, ob.maxX));
+          const closestZ = Math.max(ob.minZ, Math.min(entity.z, ob.maxZ));
+          const dx = entity.x - closestX;
+          const dz = entity.z - closestZ;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq < radius * radius) {
+            hit = true;
+            if (distSq > 0.00001) {
+              const dist = Math.sqrt(distSq);
+              const overlap = radius - dist;
+              entity.x += (dx / dist) * overlap;
+              entity.z += (dz / dist) * overlap;
+            } else {
+              const dl = Math.abs(entity.x - ob.minX);
+              const dr = Math.abs(ob.maxX - entity.x);
+              const dt2 = Math.abs(entity.z - ob.minZ);
+              const db = Math.abs(ob.maxZ - entity.z);
+              const m = Math.min(dl, dr, dt2, db);
+              if (m === dl) entity.x = ob.minX - radius;
+              else if (m === dr) entity.x = ob.maxX + radius;
+              else if (m === dt2) entity.z = ob.minZ - radius;
+              else entity.z = ob.maxZ + radius;
+            }
+          }
+        }
+        return hit;
+      }
+
+      function isBlockedAt(x, z, radius) {
+        if (Math.abs(x) > WORLD_LIMIT - radius || Math.abs(z) > WORLD_LIMIT - radius) {
+          return true;
+        }
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          const closestX = Math.max(ob.minX, Math.min(x, ob.maxX));
+          const closestZ = Math.max(ob.minZ, Math.min(z, ob.maxZ));
+          const dx = x - closestX;
+          const dz = z - closestZ;
+          if (dx * dx + dz * dz < radius * radius) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // =========================================================================
+      // 11. 입력 제어 (키보드, 멀티터치 가상 조이스틱, 드리프트/스킬 버튼, 시점 드래그)
+      // =========================================================================
+      const keys = {};
+      const touchInput = { active: false, x: 0, y: 0, drift: false };
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys[e.code] = true;
+
+        if (e.code === 'KeyE' || e.code === 'KeyQ') {
+          useCurrentSkill();
+        } else if (e.code === 'KeyC') {
+          cycleCameraMode();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      window.addEventListener('blur', () => {
+        Object.keys(keys).forEach((k) => { keys[k] = false; });
+        touchInput.active = false;
+        touchInput.x = 0;
+        touchInput.y = 0;
+        touchInput.drift = false;
+        ui.joystickKnob.style.transform = 'translate(0px, 0px)';
+        ui.touchDriftBtn.classList.remove('active');
+      });
+
+      function setJoystickEnabled(enabled) {
+        state.joystickEnabled = enabled;
+        if (enabled) {
+          ui.mobileJoystickWrap.classList.remove('hidden');
+          ui.mobileActionsWrap.classList.remove('hidden');
+          ui.mobileActionsWrap.classList.add('flex');
+          ui.desktopHint.classList.add('hidden');
+          ui.desktopHint.classList.remove('md:flex');
+          ui.btnJoystickToggle.classList.add('border-sky-400', 'text-sky-300');
+        } else {
+          ui.mobileJoystickWrap.classList.add('hidden');
+          ui.mobileActionsWrap.classList.add('hidden');
+          ui.mobileActionsWrap.classList.remove('flex');
+          ui.desktopHint.classList.remove('hidden');
+          ui.desktopHint.classList.add('md:flex');
+          ui.btnJoystickToggle.classList.remove('border-sky-400', 'text-sky-300');
+          touchInput.active = false;
+          touchInput.x = 0;
+          touchInput.y = 0;
+          touchInput.drift = false;
+          ui.joystickKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+
+      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1024);
+      setJoystickEnabled(isTouchDevice);
+
+      ui.btnJoystickToggle.addEventListener('click', () => {
+        setJoystickEnabled(!state.joystickEnabled);
+      });
+
+      // 360° 가상 조이스틱
+      let joyTouchId = null;
+      let joyMouseDown = false;
+
+      function updateJoystickFromPoint(clientX, clientY) {
+        const rect = ui.joystickBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxDist = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxDist) {
+          dx = (dx / dist) * maxDist;
+          dy = (dy / dist) * maxDist;
+        }
+        ui.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        touchInput.active = true;
+        touchInput.x = dx / maxDist;
+        touchInput.y = -(dy / maxDist);
+      }
+
+      function resetJoystick() {
+        joyTouchId = null;
+        joyMouseDown = false;
+        touchInput.active = false;
+        touchInput.x = 0;
+        touchInput.y = 0;
+        ui.joystickKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      ui.joystickBase.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (joyTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          joyTouchId = t.identifier;
+          updateJoystickFromPoint(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        if (joyTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === joyTouchId) {
+            updateJoystickFromPoint(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchend', (e) => {
+        if (joyTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === joyTouchId) {
+            resetJoystick();
+            break;
+          }
+        }
+      });
+
+      window.addEventListener('touchcancel', (e) => {
+        if (joyTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === joyTouchId) {
+            resetJoystick();
+            break;
+          }
+        }
+      });
+
+      ui.joystickBase.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        joyMouseDown = true;
+        updateJoystickFromPoint(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (joyMouseDown) updateJoystickFromPoint(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (joyMouseDown) resetJoystick();
+      });
+
+      // 모바일 드리프트 & 스킬 버튼
+      function setDriftState(active) {
+        touchInput.drift = active;
+        if (active) ui.touchDriftBtn.classList.add('active');
+        else ui.touchDriftBtn.classList.remove('active');
+      }
+
+      ui.touchDriftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); setDriftState(true); }, { passive: false });
+      ui.touchDriftBtn.addEventListener('touchend', (e) => { e.preventDefault(); setDriftState(false); }, { passive: false });
+      ui.touchDriftBtn.addEventListener('touchcancel', () => setDriftState(false));
+      ui.touchDriftBtn.addEventListener('mousedown', (e) => { e.preventDefault(); setDriftState(true); });
+      ui.touchDriftBtn.addEventListener('mouseup', () => setDriftState(false));
+      ui.touchDriftBtn.addEventListener('mouseleave', () => setDriftState(false));
+
+      ui.touchSkillBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        ui.touchSkillBtn.classList.add('active');
+        useCurrentSkill();
+      }, { passive: false });
+      ui.touchSkillBtn.addEventListener('touchend', () => ui.touchSkillBtn.classList.remove('active'));
+      ui.touchSkillBtn.addEventListener('click', () => useCurrentSkill());
+      ui.skillCard.addEventListener('click', () => useCurrentSkill());
+
+      // 시점 전환 & 음소거
+      const cameraLabels = ['추적', '광각', '보닛'];
+      function cycleCameraMode() {
+        state.cameraMode = (state.cameraMode + 1) % 3;
+        ui.cameraLabel.textContent = cameraLabels[state.cameraMode];
+        state.cameraYawOffset = 0;
+        showToast(`🎥 시점 변경: ${cameraLabels[state.cameraMode]} 뷰`, 'text-sky-300');
+      }
+      ui.btnCamera.addEventListener('click', cycleCameraMode);
+
+      ui.btnMute.addEventListener('click', () => {
+        state.muted = !state.muted;
+        ui.muteIcon.textContent = state.muted ? '🔇' : '🔊';
+        if (state.muted) sound.updateEngine(0, false);
+      });
+
+      // 마우스/터치 드래그 시점 회전
+      let camDragActive = false;
+      let camDragLastX = 0;
+      let camDragTouchId = null;
+
+      renderer.domElement.addEventListener('mousedown', (e) => {
+        camDragActive = true;
+        camDragLastX = e.clientX;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!camDragActive || joyMouseDown) return;
+        const dx = e.clientX - camDragLastX;
+        camDragLastX = e.clientX;
+        state.cameraYawOffset -= dx * 0.006;
+      });
+      window.addEventListener('mouseup', () => {
+        camDragActive = false;
+      });
+
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (camDragTouchId === null && e.changedTouches.length > 0) {
+          camDragTouchId = e.changedTouches[0].identifier;
+          camDragLastX = e.changedTouches[0].clientX;
+          camDragActive = true;
+        }
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (camDragTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === camDragTouchId) {
+            const dx = e.changedTouches[i].clientX - camDragLastX;
+            camDragLastX = e.changedTouches[i].clientX;
+            state.cameraYawOffset -= dx * 0.006;
+            break;
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (camDragTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === camDragTouchId) {
+            camDragTouchId = null;
+            camDragActive = false;
+            break;
+          }
+        }
+      });
+
+      // =========================================================================
+      // 12. 토스트 알림 & 1회용 스킬 UI / 발동 처리
+      // =========================================================================
+      function showToast(msg, colorClass = 'text-white') {
+        const el = document.createElement('div');
+        el.className = `toast-anim hud-glass rounded-full px-4 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap ${colorClass} mb-1.5`;
+        el.textContent = msg;
+        ui.toastContainer.innerHTML = '';
+        ui.toastContainer.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 2800);
+      }
+
+      function updateSkillUI() {
+        const s = state.currentSkill;
+        if (!s) {
+          ui.skillIcon.textContent = '📦';
+          ui.skillName.textContent = '스킬 없음';
+          ui.skillName.className = 'text-xs sm:text-sm font-black text-slate-400 truncate';
+          ui.skillDesc.textContent = '럭키박스를 획득하세요';
+          ui.skillCard.className = 'hud-glass rounded-2xl p-2.5 sm:p-3 w-[156px] sm:w-[214px] transition-all border-slate-600/50 cursor-pointer active:scale-95';
+          ui.touchSkillIcon.textContent = '📦';
+          ui.touchSkillBtn.className = 'touch-btn w-[72px] h-[72px] sm:w-[80px] sm:h-[80px] rounded-full flex flex-col items-center justify-center border-slate-500/60 opacity-60';
+        } else {
+          ui.skillIcon.textContent = s.icon;
+          ui.skillName.textContent = s.name;
+          ui.skillName.className = `text-xs sm:text-sm font-black ${s.color} truncate`;
+          ui.skillDesc.textContent = s.desc;
+          ui.skillCard.className = `hud-glass rounded-2xl p-2.5 sm:p-3 w-[156px] sm:w-[214px] transition-all ${s.border} shadow-[0_0_20px_rgba(56,189,248,0.28)] cursor-pointer active:scale-95`;
+          ui.touchSkillIcon.textContent = s.icon;
+          ui.touchSkillBtn.className = `touch-btn w-[72px] h-[72px] sm:w-[80px] sm:h-[80px] rounded-full flex flex-col items-center justify-center ${s.border} shadow-[0_0_20px_rgba(56,189,248,0.55)] opacity-100`;
+        }
+      }
+
+      function useCurrentSkill() {
+        if (state.phase !== 'playing' || !state.currentSkill) return;
+
+        const skill = state.currentSkill;
+        state.currentSkill = null;
+        state.skillsUsed++;
+        updateSkillUI();
+        sound.playSkill(skill.id);
+
+        switch (skill.id) {
+          case 'turbo':
+            state.turboTimer = 4.0;
+            spawnParticles(playerCar.x, 1.0, playerCar.z, 0xf97316, 18);
+            showToast('🔥 터보 부스터 발동! (4초간 초고속 질주)', 'text-orange-300');
+            break;
+          case 'radar':
+            state.radarSkillTimer = 6.0;
+            showToast('📡 즉시 레이더 스캔! 6초간 도망자 위치 공개', 'text-sky-300');
+            break;
+          case 'emp':
+            runner.slowTimer = 5.0;
+            if (empWaveMesh) {
+              empWaveMesh.position.set(playerCar.x, 0.6, playerCar.z);
+              empWaveMesh.visible = true;
+              empWaveMesh.userData.active = true;
+              empWaveMesh.userData.scale = 1;
+              empWaveMesh.scale.set(1, 1, 1);
+              empWaveMesh.material.opacity = 0.85;
+            }
+            showToast('⚡ EMP 충격파! 도망자 5초간 50% 둔화', 'text-cyan-300');
+            break;
+          case 'freeze':
+            runner.freezeTimer = 2.5;
+            spawnParticles(runner.x, 1.5, runner.z, 0x67e8f9, 22);
+            showToast('❄️ 추적 빙결 그물 명중! 도망자 2.5초 정지', 'text-indigo-300');
+            break;
+          case 'jump':
+            if (playerCar.y <= 0.1) {
+              playerCar.vy = 14.5;
+            }
+            playerCar.speed = Math.min(44, Math.max(playerCar.speed + 12, 24));
+            spawnParticles(playerCar.x, 0.5, playerCar.z, 0xfbbf24, 16);
+            showToast('🚀 점프 부스터! 낮은 엄폐물을 뛰어넘으세요', 'text-amber-300');
+            break;
+        }
+      }
+
+      // =========================================================================
+      // 13. 교통 신호등 업데이트 & 교통법규 위반 제한시간 감소 단속 시스템
+      // =========================================================================
+      function updateTrafficLights(elapsed) {
+        const cycle = 26.0; // 현실적인 26초 연동 신호 주기 (10초 녹색 -> 2.5초 황색 -> 0.5초 전적색)
+        for (let i = 0; i < trafficIntersections.length; i++) {
+          const inter = trafficIntersections[i];
+          const t = (elapsed + inter.offset) % cycle;
+
+          if (t < 10.0) {
+            inter.nsState = 'green';
+            inter.ewState = 'red';
+          } else if (t < 12.5) {
+            inter.nsState = 'yellow';
+            inter.ewState = 'red';
+          } else if (t < 13.0) {
+            inter.nsState = 'allred';
+            inter.ewState = 'allred';
+          } else if (t < 23.0) {
+            inter.nsState = 'red';
+            inter.ewState = 'green';
+          } else if (t < 25.5) {
+            inter.nsState = 'red';
+            inter.ewState = 'yellow';
+          } else {
+            inter.nsState = 'allred';
+            inter.ewState = 'allred';
+          }
+
+          const ns = inter.nsState;
+          inter.nsRedMat.color.setHex(ns === 'red' || ns === 'allred' ? 0xff2222 : 0x3a0d0d);
+          inter.nsYellowMat.color.setHex(ns === 'yellow' ? 0xfacc15 : 0x3b310a);
+          inter.nsGreenMat.color.setHex(ns === 'green' ? 0x22ff66 : 0x0a3818);
+          inter.nsStripMat.color.setHex(
+            ns === 'green' ? 0x22c55e : ns === 'yellow' ? 0xfacc15 : 0xef4444
+          );
+
+          const ew = inter.ewState;
+          inter.ewRedMat.color.setHex(ew === 'red' || ew === 'allred' ? 0xff2222 : 0x3a0d0d);
+          inter.ewYellowMat.color.setHex(ew === 'yellow' ? 0xfacc15 : 0x3b310a);
+          inter.ewGreenMat.color.setHex(ew === 'green' ? 0x22ff66 : 0x0a3818);
+          inter.ewStripMat.color.setHex(
+            ew === 'green' ? 0x22c55e : ew === 'yellow' ? 0xfacc15 : 0xef4444
+          );
+        }
+      }
+
+      function triggerTrafficPenalty(reasonText) {
+        if (state.penaltyGrace > 0 || state.phase !== 'playing') return;
+
+        const prevTimer = state.matchTimer;
+        state.matchTimer = Math.max(0, state.matchTimer - PENALTY_TIME_DEDUCT);
+        state.penaltyTimer = PENALTY_ALERT_DURATION;
+        state.penaltyReason = reasonText;
+        state.penaltyGrace = 2.8;
+        state.wrongWayTimer = 0;
+        state.violations++;
+
+        sound.playPenalty();
+        spawnParticles(playerCar.x, 1.5, playerCar.z, 0xef4444, 14);
+        ui.trafficWarnBanner.classList.add('hidden');
+
+        if (state.matchTimer <= 0) {
+          endGame(false);
+          return;
+        }
+
+        if (prevTimer > FINAL_ALWAYS_REVEAL && state.matchTimer <= FINAL_ALWAYS_REVEAL) {
+          sound.playRadarPing();
+          showToast('🚨 30초 남음! 지금부터 도망자 위치 상시 공개!', 'text-red-300');
+        }
+      }
+
+      function checkTrafficRules(prevX, prevZ, dt) {
+        if (state.phase !== 'playing') {
+          ui.trafficWarnBanner.classList.add('hidden');
+          return;
+        }
+
+        if (state.penaltyGrace > 0) {
+          state.penaltyGrace = Math.max(0, state.penaltyGrace - dt);
+        }
+
+        if (state.penaltyTimer > 0) {
+          ui.trafficWarnBanner.classList.add('hidden');
+          return;
+        }
+
+        const kmh = Math.abs(playerCar.speed) * 3.2;
+        const fwdX = Math.sin(playerCar.angle);
+        const fwdZ = Math.cos(playerCar.angle);
+        let warningMsg = '';
+
+        // 1) 과속 단속 구간 (65 KM/H 제한) 검사
+        for (let i = 0; i < speedZones.length; i++) {
+          const sz = speedZones[i];
+          if (
+            playerCar.x >= sz.minX && playerCar.x <= sz.maxX &&
+            playerCar.z >= sz.minZ && playerCar.z <= sz.maxZ
+          ) {
+            warningMsg = `📷 과속 단속 구간! 제한속도 ${SPEED_LIMIT_KMH} KM/H`;
+            if (kmh > SPEED_LIMIT_KMH + 1 && state.penaltyGrace <= 0) {
+              triggerTrafficPenalty(`📷 과속 단속 적발! (${Math.round(kmh)} / ${SPEED_LIMIT_KMH} KM/H)`);
+              return;
+            }
+            break;
+          }
+        }
+
+        // 2) 교차로 적색 신호위반 검사
+        for (let i = 0; i < trafficIntersections.length; i++) {
+          const inter = trafficIntersections[i];
+          const wasInside = Math.abs(prevX - inter.x) < 7.2 && Math.abs(prevZ - inter.z) < 7.2;
+          const isInside = Math.abs(playerCar.x - inter.x) < 7.2 && Math.abs(playerCar.z - inter.z) < 7.2;
+
+          // 정지선 넘어 진입하는 순간 검사 (황색/전적색 여유 구간 제외, 명확한 적색일 때만 단속)
+          if (!wasInside && isInside && Math.abs(playerCar.speed) > 2.0 && state.penaltyGrace <= 0) {
+            if (Math.abs(prevZ - inter.z) >= 7.2 && inter.nsState === 'red') {
+              triggerTrafficPenalty('🚦 적색 신호위반 적발! (남북 방향 정지선 통과)');
+              return;
+            }
+            if (Math.abs(prevX - inter.x) >= 7.2 && inter.ewState === 'red') {
+              triggerTrafficPenalty('🚦 적색 신호위반 적발! (동서 방향 정지선 통과)');
+              return;
+            }
+          }
+
+          // 전방 28m 이내 적색/황색 신호등 접근 시 사전 경고 배너
+          if (!warningMsg && !isInside && playerCar.speed > 4) {
+            const dx = inter.x - playerCar.x;
+            const dz = inter.z - playerCar.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 28 && dist > 7.2) {
+              const dot = (dx * fwdX + dz * fwdZ) / dist;
+              if (dot > 0.72) {
+                const nsApproach = Math.abs(fwdZ) > Math.abs(fwdX);
+                const lightState = nsApproach ? inter.nsState : inter.ewState;
+                if (lightState === 'red' || lightState === 'allred') {
+                  warningMsg = '🚦 전방 빨간불! 통과 시 남은 시간 -10초';
+                } else if (lightState === 'yellow') {
+                  warningMsg = '🟡 전방 황색 신호! 곧 빨간불로 바뀝니다';
+                }
+              }
+            }
+          }
+        }
+
+        // 3) 우측통행 역주행 단속 검사 (주 도로에서 1.25초 이상 역주행 시 시간 차감)
+        let isWrongWay = false;
+        if (playerCar.speed > 5.5 && state.penaltyGrace <= 0) {
+          // 교차로 내부가 아닐 때만 역주행 검사
+          const nearIntersection = roadLines.some((rx) =>
+            roadLines.some((rz) => Math.abs(playerCar.x - rx) < 10.5 && Math.abs(playerCar.z - rz) < 10.5)
+          );
+
+          if (!nearIntersection) {
+            // 세로 도로(남북 방향 주행)
+            if (Math.abs(fwdZ) > 0.7) {
+              for (let i = 0; i < roadLines.length; i++) {
+                const rx = roadLines[i];
+                const offset = playerCar.x - rx;
+                if (Math.abs(offset) < 6.4) {
+                  // 북쪽(fwdZ < 0)이면 우측은 offset > 0, 남쪽(fwdZ > 0)이면 우측은 offset < 0
+                  if (offset * (-fwdZ) < -1.15) {
+                    isWrongWay = true;
+                  }
+                  break;
+                }
+              }
+            }
+            // 가로 도로(동서 방향 주행)
+            else if (Math.abs(fwdX) > 0.7) {
+              for (let i = 0; i < roadLines.length; i++) {
+                const rz = roadLines[i];
+                const offset = playerCar.z - rz;
+                if (Math.abs(offset) < 6.4) {
+                  // 동쪽(fwdX > 0)이면 우측은 offset > 0, 서쪽(fwdX < 0)이면 우측은 offset < 0
+                  if (offset * fwdX < -1.15) {
+                    isWrongWay = true;
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (isWrongWay) {
+          state.wrongWayTimer += dt;
+          warningMsg = '⛔ 역주행 경고! 우측 차선으로 복귀하세요';
+          if (state.wrongWayTimer >= 1.25) {
+            triggerTrafficPenalty('⛔ 중앙선 침범 · 역주행 단속 적발!');
+            return;
+          }
+        } else {
+          state.wrongWayTimer = Math.max(0, state.wrongWayTimer - dt * 2.2);
+        }
+
+        if (warningMsg) {
+          ui.trafficWarnText.textContent = warningMsg;
+          ui.trafficWarnBanner.classList.remove('hidden');
+        } else {
+          ui.trafficWarnBanner.classList.add('hidden');
+        }
+      }
+
+      // =========================================================================
+      // 14. 플레이어 차량 물리 업데이트
+      // =========================================================================
+      function updatePlayerCar(dt, elapsed) {
+        // 경광등 점멸
+        const flash = Math.floor(elapsed * 8) % 2 === 0;
+        if (playerCar.sirenRed && playerCar.sirenBlue) {
+          playerCar.sirenRed.material.color.setHex(flash ? 0xff1e1e : 0x3b0a0a);
+          playerCar.sirenBlue.material.color.setHex(flash ? 0x0a1c3b : 0x2563eb);
+        }
+
+        // 선출발 중이거나 메뉴/종료 상태면 차량 고정
+        if (state.phase !== 'playing') {
+          playerCar.speed *= 0.85;
+          sound.updateEngine(0, false);
+          syncPlayerMesh();
+          return;
+        }
+
+        // 교통법규 위반 상단 경고 배너 타이머 (차량은 멈추지 않고 계속 주행)
+        if (state.penaltyTimer > 0) {
+          state.penaltyTimer = Math.max(0, state.penaltyTimer - dt);
+          ui.penaltyOverlay.classList.remove('hidden');
+          ui.penaltyReason.textContent = state.penaltyReason;
+          if (state.penaltyTimer <= 0) {
+            ui.penaltyOverlay.classList.add('hidden');
+          }
+        } else {
+          ui.penaltyOverlay.classList.add('hidden');
+        }
+
+        // 터보 타이머
+        if (state.turboTimer > 0) {
+          state.turboTimer = Math.max(0, state.turboTimer - dt);
+        }
+        const isTurbo = state.turboTimer > 0;
+
+        // 키보드 + 가상 조이스틱 통합 입력
+        let throttle = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) throttle += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) throttle -= 1;
+
+        let steer = 0;
+        if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
+
+        if (touchInput.active) {
+          // 대각선 조이스틱 조작 시에도 충분한 전진 가속 보장
+          const jMag = Math.min(1, Math.hypot(touchInput.x, touchInput.y));
+          if (Math.abs(touchInput.y) > 0.12) {
+            throttle = Math.sign(touchInput.y) * Math.max(Math.abs(touchInput.y), jMag * 0.88);
+          } else if (Math.abs(touchInput.x) > 0.25 && Math.abs(playerCar.speed) < 6) {
+            throttle = 0.45;
+          }
+          if (Math.abs(touchInput.x) > 0.08) {
+            steer = touchInput.x;
+          }
+        }
+
+        const isDrift = !!(keys['Space'] || touchInput.drift);
+
+        // 가속 & 최고 속도 계산
+        const maxFwd = isTurbo ? 44.0 : 31.0;
+        const maxRev = -15.0;
+        const accel = isTurbo ? 46.0 : 28.0;
+        const brakeDecel = 40.0;
+
+        if (throttle > 0.05) {
+          if (playerCar.speed < 0) playerCar.speed += brakeDecel * dt;
+          else playerCar.speed += accel * throttle * dt;
+        } else if (throttle < -0.05) {
+          if (playerCar.speed > 0) playerCar.speed -= brakeDecel * dt;
+          else playerCar.speed += accel * 0.72 * throttle * dt;
+        } else {
+          // 자연 감속
+          const drag = isDrift ? 15.0 : 10.5;
+          if (Math.abs(playerCar.speed) <= drag * dt) {
+            playerCar.speed = 0;
+          } else {
+            playerCar.speed -= Math.sign(playerCar.speed) * drag * dt;
+          }
+        }
+
+        if (isDrift && Math.abs(playerCar.speed) > 10) {
+          playerCar.speed *= (1 - 0.55 * dt);
+        }
+
+        playerCar.speed = Math.max(maxRev, Math.min(maxFwd, playerCar.speed));
+
+        // 조향 회전 (속도에 비례, 드리프트 시 회전력 강화)
+        if (Math.abs(playerCar.speed) > 0.4 && Math.abs(steer) > 0.02) {
+          const speedFactor = Math.min(1, Math.abs(playerCar.speed) / 8.5);
+          const turnRate = (isDrift ? 2.95 : 2.15) * speedFactor;
+          const dir = playerCar.speed >= 0 ? 1 : -1;
+          playerCar.angle -= steer * turnRate * dir * dt;
+        }
+
+        // 이동 전 위치 기록 (신호위반 판정용)
+        const prevX = playerCar.x;
+        const prevZ = playerCar.z;
+
+        // 위치 업데이트
+        playerCar.x += Math.sin(playerCar.angle) * playerCar.speed * dt;
+        playerCar.z += Math.cos(playerCar.angle) * playerCar.speed * dt;
+
+        // 수직 점프 물리
+        if (playerCar.y > 0 || playerCar.vy > 0) {
+          playerCar.y += playerCar.vy * dt;
+          playerCar.vy -= 30.0 * dt;
+          if (playerCar.y <= 0) {
+            playerCar.y = 0;
+            playerCar.vy = 0;
+          }
+        }
+
+        // 충돌 해결
+        const hit = resolveCollisions(playerCar, playerCar.radius, playerCar.y);
+        if (hit && Math.abs(playerCar.speed) > 8) {
+          playerCar.speed *= 0.45;
+          sound.playBump();
+          spawnParticles(playerCar.x, 0.9, playerCar.z, 0xe2e8f0, 5);
+        }
+
+        // 바퀴 회전 & 터보/드리프트 파티클
+        const wheelSpin = playerCar.speed * dt * 1.4;
+        for (let i = 0; i < playerCar.wheels.length; i++) {
+          playerCar.wheels[i].rotation.x += wheelSpin;
+        }
+        if (isTurbo && Math.random() < 0.55) {
+          spawnParticles(
+            playerCar.x - Math.sin(playerCar.angle) * 2.4,
+            0.5,
+            playerCar.z - Math.cos(playerCar.angle) * 2.4,
+            0xf97316,
+            1
+          );
+        } else if (isDrift && Math.abs(playerCar.speed) > 12 && Math.random() < 0.4) {
+          spawnParticles(
+            playerCar.x - Math.sin(playerCar.angle) * 2.0,
+            0.25,
+            playerCar.z - Math.cos(playerCar.angle) * 2.0,
+            0xcbd5e1,
+            1
+          );
+        }
+
+        // 교통법규 단속 검사
+        checkTrafficRules(prevX, prevZ, dt);
+        if (state.phase !== 'playing') return;
+
+        // 엔진 사운드 & 그림자 추적
+        sound.updateEngine(playerCar.speed / 31.0, true);
+        sunLight.position.set(playerCar.x + 70, 125, playerCar.z + 55);
+        sunLight.target.position.set(playerCar.x, 0, playerCar.z);
+        sunLight.target.updateMatrixWorld();
+
+        syncPlayerMesh();
+      }
+
+      // =========================================================================
+      // 15. AI 도망자 회피 지능 (골목길·공원 엄폐물 우선 회피)
+      // =========================================================================
+      function updateRunnerAI(dt, elapsed) {
+        if (state.phase !== 'headstart' && state.phase !== 'playing') return;
+
+        if (runner.slowTimer > 0) runner.slowTimer = Math.max(0, runner.slowTimer - dt);
+        if (runner.freezeTimer > 0) runner.freezeTimer = Math.max(0, runner.freezeTimer - dt);
+
+        runner.freezeShell.visible = runner.freezeTimer > 0;
+        if (runner.freezeTimer > 0) {
+          runner.freezeShell.rotation.y += dt * 2.2;
+          return;
+        }
+
+        const dxFromCar = runner.x - playerCar.x;
+        const dzFromCar = runner.z - playerCar.z;
+        const distToCar = Math.hypot(dxFromCar, dzFromCar);
+
+        runner.wanderTimer -= dt;
+        if (runner.wanderTimer <= 0) {
+          runner.wanderTimer = 1.4 + Math.random() * 1.8;
+          runner.wanderAngle = (Math.random() - 0.5) * 1.25;
+        }
+
+        // 16개 후보 방향을 평가하여 가장 안전한 도주 경로 선택
+        let bestScore = -Infinity;
+        let bestDirX = runner.vx;
+        let bestDirZ = runner.vz;
+
+        const awayAngle = Math.atan2(dxFromCar, dzFromCar);
+        const candidates = 16;
+
+        for (let i = 0; i < candidates; i++) {
+          const ang = awayAngle + (i / candidates) * Math.PI * 2;
+          const dirX = Math.sin(ang);
+          const dirZ = Math.cos(ang);
+
+          // 전방 장애물 선행 탐지 (근거리·중거리·장거리)
+          const p1x = runner.x + dirX * 2.8;
+          const p1z = runner.z + dirZ * 2.8;
+          if (isBlockedAt(p1x, p1z, runner.radius + 0.35)) continue;
+
+          const p2x = runner.x + dirX * 7.0;
+          const p2z = runner.z + dirZ * 7.0;
+          const midBlocked = isBlockedAt(p2x, p2z, runner.radius + 0.3);
+
+          const p3x = runner.x + dirX * 13.0;
+          const p3z = runner.z + dirZ * 13.0;
+          const farBlocked = isBlockedAt(p3x, p3z, runner.radius + 0.2);
+
+          // 1) 술래로부터 멀어지는 점수
+          const nextDist = Math.hypot(p2x - playerCar.x, p2z - playerCar.z);
+          let score = (nextDist - distToCar) * (distToCar < 75 ? 3.2 : 1.5);
+
+          // 2) 외곽 벽 코너에 몰리지 않도록 중앙 복귀 보정
+          const edgeDist = Math.max(Math.abs(p2x), Math.abs(p2z));
+          if (edgeDist > WORLD_LIMIT - 22) {
+            score -= (edgeDist - (WORLD_LIMIT - 22)) * 2.6;
+          }
+
+          // 3) 차량이 쫓기 힘든 골목/공원(주 도로 바깥) 선호 보너스
+          const onMainRoad = roadLines.some((r) => Math.abs(p2x - r) < 7.5 || Math.abs(p2z - r) < 7.5);
+          if (!onMainRoad && distToCar < 95) {
+            score += 4.5;
+          }
+
+          // 4) 방향 일관성 & 약간의 예측 불가 꺾기
+          const align = dirX * runner.vx + dirZ * runner.vz;
+          score += align * 3.8;
+          score += Math.cos(ang - (awayAngle + runner.wanderAngle)) * 1.6;
+
+          if (midBlocked) score -= 12.0;
+          if (farBlocked) score -= 4.0;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestDirX = dirX;
+            bestDirZ = dirZ;
+          }
+        }
+
+        // 부드러운 방향 보간
+        const turnSmooth = Math.min(1, dt * 6.5);
+        runner.vx += (bestDirX - runner.vx) * turnSmooth;
+        runner.vz += (bestDirZ - runner.vz) * turnSmooth;
+        const vLen = Math.hypot(runner.vx, runner.vz) || 1;
+        runner.vx /= vLen;
+        runner.vz /= vLen;
+
+        // 이동 속도 (EMP 피격 시 50% 둔화, 술래가 매우 가까우면 전력 질주)
+        let speed = runner.baseSpeed;
+        if (distToCar < 35 && state.phase === 'playing') speed *= 1.12;
+        if (runner.slowTimer > 0) speed *= 0.5;
+
+        runner.x += runner.vx * speed * dt;
+        runner.z += runner.vz * speed * dt;
+
+        resolveCollisions(runner, runner.radius, 0);
+
+        // 혹시 장애물에 끼었을 경우 탈출 방향 전환
+        runner.stuckTimer += dt;
+        if (runner.stuckTimer > 0.7) {
+          const moved = Math.hypot(runner.x - runner.lastCheckX, runner.z - runner.lastCheckZ);
+          if (moved < 1.2) {
+            const randAng = Math.random() * Math.PI * 2;
+            runner.vx = Math.sin(randAng);
+            runner.vz = Math.cos(randAng);
+          }
+          runner.lastCheckX = runner.x;
+          runner.lastCheckZ = runner.z;
+          runner.stuckTimer = 0;
+        }
+
+        runner.angle = Math.atan2(runner.vx, runner.vz);
+        runner.mesh.position.set(runner.x, 0, runner.z);
+        runner.mesh.rotation.y = runner.angle;
+
+        // 달리기 팔다리 스윙 애니메이션
+        runner.runCycle += dt * speed * 0.9;
+        const swing = Math.sin(runner.runCycle) * 0.72;
+        runner.leftLeg.rotation.x = swing;
+        runner.rightLeg.rotation.x = -swing;
+        runner.leftArm.rotation.x = -swing * 0.85;
+        runner.rightArm.rotation.x = swing * 0.85;
+
+        // 위치 공개 빛기둥 동기화
+        const revealed = isRunnerRevealed();
+        runner.beacon.visible = revealed;
+        runner.beaconRing.visible = revealed;
+        if (revealed) {
+          runner.beacon.position.set(runner.x, 47.5, runner.z);
+          runner.beaconRing.position.set(runner.x, 0.16, runner.z);
+          const pulse = 1 + Math.sin(elapsed * 7) * 0.25;
+          runner.beaconRing.scale.set(pulse, pulse, 1);
+        }
+      }
+
+      // =========================================================================
+      // 16. 럭키박스 회전 & 획득 처리 + EMP 파동 애니메이션
+      // =========================================================================
+      function updateLuckyBoxes(dt, elapsed) {
+        for (let i = 0; i < luckyBoxes.length; i++) {
+          const b = luckyBoxes[i];
+          if (!b.active) {
+            b.respawnTimer -= dt;
+            if (b.respawnTimer <= 0) {
+              b.active = true;
+              b.mesh.visible = true;
+              b.glowRing.visible = true;
+            }
+            continue;
+          }
+
+          b.mesh.rotation.y = elapsed * 1.8 + b.phase;
+          b.mesh.rotation.x = Math.sin(elapsed * 2 + b.phase) * 0.22;
+          b.mesh.position.y = 1.65 + Math.sin(elapsed * 3 + b.phase) * 0.28;
+          const rScale = 1 + Math.sin(elapsed * 4 + b.phase) * 0.12;
+          b.glowRing.scale.set(rScale, rScale, 1);
+
+          // 플레이어 차량과 획득 판정
+          if (state.phase === 'playing') {
+            const dist = Math.hypot(playerCar.x - b.x, playerCar.z - b.z);
+            if (dist < 3.4) {
+              b.active = false;
+              b.mesh.visible = false;
+              b.glowRing.visible = false;
+              b.respawnTimer = 22.0;
+
+              state.boxesCollected++;
+              const picked = SKILLS[Math.floor(Math.random() * SKILLS.length)];
+              state.currentSkill = picked;
+              updateSkillUI();
+              sound.playBoxPickup();
+              spawnParticles(b.x, 1.6, b.z, 0xfde047, 16);
+              showToast(`🎁 럭키박스 획득! [${picked.icon} ${picked.name}]`, picked.color);
+            }
+          }
+        }
+
+        // EMP 충격파 확산 이펙트
+        if (empWaveMesh && empWaveMesh.userData.active) {
+          empWaveMesh.userData.scale += dt * 45;
+          const sc = empWaveMesh.userData.scale;
+          empWaveMesh.scale.set(sc, sc, 1);
+          empWaveMesh.material.opacity = Math.max(0, 0.85 - sc / 52);
+          if (empWaveMesh.material.opacity <= 0.01) {
+            empWaveMesh.visible = false;
+            empWaveMesh.userData.active = false;
+          }
+        }
+      }
+
+      // =========================================================================
+      // 17. 카메라 추적, 위치 공개 마커, 2D 미니맵, HUD 업데이트
+      // =========================================================================
+      function isRunnerRevealed() {
+        if (state.phase !== 'playing') return false;
+        return (
+          state.matchTimer <= FINAL_ALWAYS_REVEAL ||
+          state.revealActiveTimer > 0 ||
+          state.radarSkillTimer > 0
+        );
+      }
+
+      function updateCamera(dt, elapsed) {
+        if (state.phase === 'menu') {
+          // 시작 메뉴에서는 도시 전경을 부드럽게 선회
+          const ang = elapsed * 0.14;
+          camera.position.set(Math.cos(ang) * 140, 82, Math.sin(ang) * 140);
+          camera.lookAt(0, 8, 0);
+          return;
+        }
+
+        // 드래그 오프셋이 없으면 서서히 정면으로 복귀
+        if (!camDragActive && Math.abs(state.cameraYawOffset) > 0.001) {
+          state.cameraYawOffset *= Math.pow(0.18, dt);
+        }
+
+        const viewAngle = playerCar.angle + state.cameraYawOffset;
+        const sinA = Math.sin(viewAngle);
+        const cosA = Math.cos(viewAngle);
+
+        let desiredPos = new THREE.Vector3();
+        let lookTarget = new THREE.Vector3();
+
+        if (state.cameraMode === 0) {
+          // 기본 3인칭 추적 시점
+          desiredPos.set(
+            playerCar.x - sinA * 14.5,
+            playerCar.y + 7.2,
+            playerCar.z - cosA * 14.5
+          );
+          lookTarget.set(
+            playerCar.x + Math.sin(playerCar.angle) * 7.0,
+            playerCar.y + 1.8,
+            playerCar.z + Math.cos(playerCar.angle) * 7.0
+          );
+        } else if (state.cameraMode === 1) {
+          // 광각 원거리 시점 (교차로·골목 시야 확보에 유리)
+          desiredPos.set(
+            playerCar.x - sinA * 24.0,
+            playerCar.y + 16.5,
+            playerCar.z - cosA * 24.0
+          );
+          lookTarget.set(
+            playerCar.x + Math.sin(playerCar.angle) * 10.0,
+            playerCar.y + 1.0,
+            playerCar.z + Math.cos(playerCar.angle) * 10.0
+          );
+        } else {
+          // 1인칭 보닛 시점
+          desiredPos.set(
+            playerCar.x + Math.sin(playerCar.angle) * 1.1,
+            playerCar.y + 2.35,
+            playerCar.z + Math.cos(playerCar.angle) * 1.1
+          );
+          lookTarget.set(
+            playerCar.x + Math.sin(playerCar.angle) * 26.0,
+            playerCar.y + 1.6,
+            playerCar.z + Math.cos(playerCar.angle) * 26.0
+          );
+        }
+
+        const lerpAlpha = state.cameraMode === 2 ? 0.55 : Math.min(1, dt * 7.5);
+        camera.position.lerp(desiredPos, lerpAlpha);
+        camera.lookAt(lookTarget);
+      }
+
+      const projVec = new THREE.Vector3();
+
+      function updateScreenMarker() {
+        if (!isRunnerRevealed()) {
+          ui.runnerMarker.style.display = 'none';
+          return;
+        }
+
+        projVec.set(runner.x, 3.6, runner.z);
+        projVec.project(camera);
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const behind = projVec.z > 1;
+
+        let sx = (projVec.x * 0.5 + 0.5) * w;
+        let sy = (-projVec.y * 0.5 + 0.5) * h;
+
+        if (behind) {
+          sx = w - sx;
+          sy = h - sy;
+          if (sy > h / 2) sy = h - 44;
+          else sy = 64;
+        }
+
+        const margin = 44;
+        const offScreen = behind || sx < margin || sx > w - margin || sy < margin || sy > h - margin;
+
+        sx = Math.max(margin, Math.min(w - margin, sx));
+        sy = Math.max(margin + 24, Math.min(h - margin, sy));
+
+        ui.runnerMarker.style.display = 'block';
+        ui.runnerMarker.style.left = `${sx}px`;
+        ui.runnerMarker.style.top = `${sy}px`;
+
+        const dist = Math.round(Math.hypot(runner.x - playerCar.x, runner.z - playerCar.z));
+        ui.markerDist.textContent = `${dist}m`;
+
+        if (offScreen) {
+          ui.markerArrow.classList.remove('hidden');
+          const angleDeg = (Math.atan2(sy - h / 2, sx - w / 2) * 180) / Math.PI + 90;
+          ui.markerArrow.style.transform = `rotate(${angleDeg}deg)`;
+        } else {
+          ui.markerArrow.classList.add('hidden');
+        }
+      }
+
+      // 실시간 2D 미니맵 렌더링
+      function drawMinimap(elapsed) {
+        const size = 160;
+        const mapSpan = WORLD_LIMIT * 2;
+        const toMap = (v) => ((v + WORLD_LIMIT) / mapSpan) * size;
+        const scaleLen = (len) => (len / mapSpan) * size;
+
+        minimapCtx.fillStyle = '#0f172a';
+        minimapCtx.fillRect(0, 0, size, size);
+
+        // 도로 네트워크
+        minimapCtx.fillStyle = '#334155';
+        const roadW = scaleLen(14);
+        roadLines.forEach((pos) => {
+          const p = toMap(pos);
+          minimapCtx.fillRect(p - roadW / 2, 0, roadW, size);
+          minimapCtx.fillRect(0, p - roadW / 2, size, roadW);
+        });
+
+        // 공원 녹지
+        minimapCtx.fillStyle = '#15803d';
+        parkZones.forEach((pk) => {
+          const s = scaleLen(pk.size);
+          minimapCtx.fillRect(toMap(pk.cx) - s / 2, toMap(pk.cz) - s / 2, s, s);
+        });
+
+        // 빌딩 & 엄폐물
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (ob.type === 'tree') continue;
+          minimapCtx.fillStyle = ob.type === 'building' ? '#64748b' : ob.color;
+          const x = toMap(ob.minX);
+          const z = toMap(ob.minZ);
+          const w = Math.max(1.5, scaleLen(ob.maxX - ob.minX));
+          const d = Math.max(1.5, scaleLen(ob.maxZ - ob.minZ));
+          minimapCtx.fillRect(x, z, w, d);
+        }
+
+        // 과속 단속 구간 (노란 띠)
+        minimapCtx.fillStyle = 'rgba(250, 204, 21, 0.82)';
+        speedZones.forEach((sz) => {
+          minimapCtx.fillRect(
+            toMap(sz.minX),
+            toMap(sz.minZ),
+            Math.max(2, scaleLen(sz.w)),
+            Math.max(2, scaleLen(sz.d))
+          );
+        });
+
+        // 교차로 신호등 점 (남북 신호 기준 색상 표시)
+        trafficIntersections.forEach((inter) => {
+          const ix = toMap(inter.x);
+          const iz = toMap(inter.z);
+          minimapCtx.fillStyle =
+            inter.nsState === 'green' ? '#22c55e' : inter.nsState === 'yellow' ? '#facc15' : '#ef4444';
+          minimapCtx.beginPath();
+          minimapCtx.arc(ix, iz, 2.2, 0, Math.PI * 2);
+          minimapCtx.fill();
+        });
+
+        // 활성 럭키박스 (황금 점)
+        minimapCtx.fillStyle = '#fde047';
+        luckyBoxes.forEach((b) => {
+          if (!b.active) return;
+          minimapCtx.beginPath();
+          minimapCtx.arc(toMap(b.x), toMap(b.z), 2.1, 0, Math.PI * 2);
+          minimapCtx.fill();
+        });
+
+        // 도망자 위치 (공개 중일 때만 파동 + 붉은 점 표시)
+        const revealed = isRunnerRevealed();
+        ui.minimapRadarTag.classList.toggle('hidden', !revealed);
+        if (revealed) {
+          const rx = toMap(runner.x);
+          const rz = toMap(runner.z);
+          const pulseR = 4 + ((elapsed * 16) % 12);
+
+          minimapCtx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
+          minimapCtx.lineWidth = 1.6;
+          minimapCtx.beginPath();
+          minimapCtx.arc(rx, rz, pulseR, 0, Math.PI * 2);
+          minimapCtx.stroke();
+
+          minimapCtx.fillStyle = '#ef4444';
+          minimapCtx.beginPath();
+          minimapCtx.arc(rx, rz, 3.8, 0, Math.PI * 2);
+          minimapCtx.fill();
+        }
+
+        // 술래 플레이어 화살표 (하늘색)
+        const px = toMap(playerCar.x);
+        const pz = toMap(playerCar.z);
+        minimapCtx.save();
+        minimapCtx.translate(px, pz);
+        // 미니맵 +Y는 월드 +Z, 전방은 (sin(angle), cos(angle))
+        minimapCtx.rotate(-playerCar.angle + Math.PI);
+        minimapCtx.fillStyle = '#38bdf8';
+        minimapCtx.beginPath();
+        minimapCtx.moveTo(0, -6);
+        minimapCtx.lineTo(4.2, 4.8);
+        minimapCtx.lineTo(0, 2.5);
+        minimapCtx.lineTo(-4.2, 4.8);
+        minimapCtx.closePath();
+        minimapCtx.fill();
+        minimapCtx.restore();
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function updateHUD() {
+        // 디지털 속도계
+        const kmh = Math.round(Math.abs(playerCar.speed) * 3.2);
+        ui.speedValue.textContent = kmh;
+        ui.speedBar.style.width = `${Math.min(100, (kmh / 140) * 100)}%`;
+
+        if (state.phase === 'headstart') {
+          ui.phaseLabel.textContent = '도망자 선출발 대기';
+          ui.phaseLabel.className = 'text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-amber-300';
+          ui.mainTimer.textContent = formatTime(state.headstartTimer);
+          ui.headstartCount.textContent = Math.ceil(state.headstartTimer);
+          ui.revealText.textContent = '도망자가 먼저 이동 중...';
+          ui.revealDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+          ui.finalVignette.style.opacity = '0';
+          ui.timerBox.classList.remove('danger-pulse');
+          return;
+        }
+
+        if (state.phase === 'playing') {
+          ui.mainTimer.textContent = formatTime(state.matchTimer);
+
+          const isFinal30 = state.matchTimer <= FINAL_ALWAYS_REVEAL;
+          if (isFinal30) {
+            ui.phaseLabel.textContent = 'FINAL 30s · 상시 공개';
+            ui.phaseLabel.className = 'text-[10px] sm:text-[11px] font-black tracking-wider uppercase text-red-400';
+            ui.revealText.textContent = '🚨 마지막 30초! 위치 상시 공개';
+            ui.revealDot.className = 'w-2 h-2 rounded-full bg-red-500 animate-ping';
+            ui.finalVignette.style.opacity = '1';
+            ui.timerBox.classList.add('danger-pulse');
+          } else {
+            ui.phaseLabel.textContent = '추격 남은 시간';
+            ui.phaseLabel.className = 'text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-sky-300';
+            ui.finalVignette.style.opacity = '0';
+            ui.timerBox.classList.remove('danger-pulse');
+
+            if (state.radarSkillTimer > 0) {
+              ui.revealText.textContent = `📡 레이더 스캔 중 (${Math.ceil(state.radarSkillTimer)}초)`;
+              ui.revealDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+            } else if (state.revealActiveTimer > 0) {
+              ui.revealText.textContent = `🔴 도망자 위치 공개 중! (${Math.ceil(state.revealActiveTimer)}초)`;
+              ui.revealDot.className = 'w-2 h-2 rounded-full bg-red-500 animate-ping';
+            } else {
+              ui.revealText.textContent = `다음 위치 공개까지 ${Math.ceil(state.revealCooldown)}초`;
+              ui.revealDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 18. 게임 시작 / 선출발 건너뛰기 / 종료 / 메인 루프
+      // =========================================================================
+      function startGame() {
+        sound.init();
+
+        // 게임 상태 완전 초기화
+        state.phase = 'headstart';
+        state.headstartTimer = HEADSTART_DURATION;
+        state.matchTimer = MATCH_DURATION;
+        state.revealCooldown = REVEAL_INTERVAL;
+        state.revealActiveTimer = 0;
+        state.radarSkillTimer = 0;
+        state.turboTimer = 0;
+        state.currentSkill = null;
+        state.boxesCollected = 0;
+        state.skillsUsed = 0;
+        state.cameraYawOffset = 0;
+        state.penaltyTimer = 0;
+        state.penaltyReason = '';
+        state.penaltyGrace = 0;
+        state.wrongWayTimer = 0;
+        state.violations = 0;
+
+        // 술래 차량: 남서쪽 외곽 도로 우측 차선 시작
+        playerCar.x = -156.8;
+        playerCar.y = 0;
+        playerCar.z = 148;
+        playerCar.vy = 0;
+        playerCar.angle = Math.PI;
+        playerCar.speed = 0;
+        syncPlayerMesh();
+
+        // 도망자: 도시 정반대 북동쪽 구역(직선거리 약 410m)에서 출발!
+        runner.x = 128;
+        runner.z = -148;
+        runner.vx = -0.7;
+        runner.vz = 0.7;
+        runner.slowTimer = 0;
+        runner.freezeTimer = 0;
+        runner.lastCheckX = runner.x;
+        runner.lastCheckZ = runner.z;
+        runner.mesh.position.set(runner.x, 0, runner.z);
+        runner.beacon.visible = false;
+        runner.beaconRing.visible = false;
+        runner.freezeShell.visible = false;
+
+        // 럭키박스 전체 리셋
+        luckyBoxes.forEach((b) => {
+          b.active = true;
+          b.respawnTimer = 0;
+          b.mesh.visible = true;
+          b.glowRing.visible = true;
+        });
+
+        // UI 전환
+        updateSkillUI();
+        ui.startScreen.classList.add('hidden');
+        ui.resultScreen.classList.add('hidden');
+        ui.penaltyOverlay.classList.add('hidden');
+        ui.trafficWarnBanner.classList.add('hidden');
+        ui.runnerMarker.style.display = 'none';
+        ui.hud.classList.remove('hidden');
+        ui.headstartBanner.classList.remove('hidden');
+        ui.skipHeadstartBtn.classList.remove('hidden');
+
+        // 카메라를 즉시 차량 뒤로 정렬
+        camera.position.set(playerCar.x, 10, playerCar.z + 18);
+        camera.lookAt(playerCar.x, 2, playerCar.z - 8);
+
+        showToast('⏱️ 도망자가 도시 반대편에서 30초 먼저 도주합니다!', 'text-amber-300');
+      }
+
+      function beginChasePhase() {
+        if (state.phase !== 'headstart') return;
+        state.phase = 'playing';
+        ui.headstartBanner.classList.add('hidden');
+        ui.skipHeadstartBtn.classList.add('hidden');
+        sound.playRadarPing();
+        // 추격 개시 시 첫 위치 공개 3초 제공하여 방향 감각 부여
+        state.revealActiveTimer = 3.0;
+        state.revealCooldown = REVEAL_INTERVAL;
+        showToast('🚓 추격 개시! 교통법규를 지키며 도망자를 잡으세요!', 'text-sky-300');
+      }
+
+      function skipHeadstart() {
+        if (state.phase !== 'headstart') return;
+        // 건너뛰어도 도망자가 최소한 몇 초간 도주한 것처럼 위치 보정
+        const simSteps = Math.min(25, Math.ceil(state.headstartTimer * 2));
+        for (let i = 0; i < simSteps; i++) {
+          updateRunnerAI(0.25, state.elapsedTime + i * 0.25);
+        }
+        state.headstartTimer = 0;
+        beginChasePhase();
+      }
+
+      function endGame(taggerWon) {
+        if (state.phase === 'ended') return;
+        state.phase = 'ended';
+        sound.updateEngine(0, false);
+        sound.playEnd(taggerWon);
+
+        ui.runnerMarker.style.display = 'none';
+        ui.penaltyOverlay.classList.add('hidden');
+        ui.trafficWarnBanner.classList.add('hidden');
+        ui.headstartBanner.classList.add('hidden');
+        ui.skipHeadstartBtn.classList.add('hidden');
+        ui.finalVignette.style.opacity = '0';
+        ui.resultScreen.classList.remove('hidden');
+
+        const usedTime = MATCH_DURATION - state.matchTimer;
+        ui.statTime.textContent = formatTime(usedTime);
+        ui.statBoxes.textContent = String(state.boxesCollected);
+        ui.statSkills.textContent = String(state.skillsUsed);
+        ui.statViolations.textContent = state.violations > 0
+          ? `${state.violations}회 (-${state.violations * PENALTY_TIME_DEDUCT}s)`
+          : '0회';
+
+        if (taggerWon) {
+          ui.resultEmoji.textContent = '🏆';
+          ui.resultBadge.textContent = 'TAGGER VICTORY';
+          ui.resultBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-black tracking-widest uppercase mb-2 bg-sky-500/20 text-sky-300 border border-sky-400/40';
+          ui.resultTitle.textContent = '도망자 검거 성공!';
+          ui.resultDesc.textContent = '교통법규를 뚫고 제한 시간 안에 AI 도망자를 완벽하게 잡아냈습니다!';
+        } else {
+          ui.resultEmoji.textContent = '🏃💨';
+          ui.resultBadge.textContent = 'RUNNER VICTORY';
+          ui.resultBadge.className = 'inline-block px-3 py-1 rounded-full text-xs font-black tracking-widest uppercase mb-2 bg-rose-500/20 text-rose-300 border border-rose-400/40';
+          ui.resultTitle.textContent = '도망자 생존 성공!';
+          ui.resultDesc.textContent = '3분 동안 AI 도망자가 끝까지 도주했습니다. 다시 도전해 보세요!';
+        }
+      }
+
+      // 버튼 이벤트 바인딩
+      ui.startBtn.addEventListener('click', startGame);
+      ui.restartBtn.addEventListener('click', startGame);
+      ui.skipHeadstartBtn.addEventListener('click', skipHeadstart);
+
+      // 타이머 및 승패 판정 로직
+      function updateMatchRules(dt) {
+        if (state.phase === 'headstart') {
+          state.headstartTimer -= dt;
+          if (state.headstartTimer <= 0) {
+            state.headstartTimer = 0;
+            beginChasePhase();
+          }
+          return;
+        }
+
+        if (state.phase !== 'playing') return;
+
+        const prevTimer = state.matchTimer;
+        state.matchTimer -= dt;
+
+        // 마지막 30초 진입 알림
+        if (prevTimer > FINAL_ALWAYS_REVEAL && state.matchTimer <= FINAL_ALWAYS_REVEAL) {
+          sound.playRadarPing();
+          showToast('🚨 30초 남음! 지금부터 도망자 위치 상시 공개!', 'text-red-300');
+        }
+
+        // 레이더 스킬 타이머
+        if (state.radarSkillTimer > 0) {
+          state.radarSkillTimer = Math.max(0, state.radarSkillTimer - dt);
+        }
+
+        // 15초 주기 위치 공개
+        if (state.matchTimer > FINAL_ALWAYS_REVEAL) {
+          if (state.revealActiveTimer > 0) {
+            state.revealActiveTimer = Math.max(0, state.revealActiveTimer - dt);
+          } else {
+            state.revealCooldown -= dt;
+            if (state.revealCooldown <= 0) {
+              state.revealActiveTimer = REVEAL_DURATION;
+              state.revealCooldown = REVEAL_INTERVAL;
+              sound.playRadarPing();
+              showToast('📡 도망자 위치가 4초간 공개되었습니다!', 'text-red-300');
+            }
+          }
+        }
+
+        // 검거 판정
+        const catchDist = Math.hypot(playerCar.x - runner.x, playerCar.z - runner.z);
+        if (catchDist <= CATCH_DISTANCE && playerCar.y < 2.2) {
+          spawnParticles(runner.x, 1.5, runner.z, 0x38bdf8, 26);
+          endGame(true);
+          return;
+        }
+
+        // 3분 종료 시 도망자 승리
+        if (state.matchTimer <= 0) {
+          state.matchTimer = 0;
+          endGame(false);
+        }
+      }
+
+      // 반응형 리사이즈 처리
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // 메인 애니메이션 루프
+      let lastTime = performance.now();
+
+      function gameLoop(now) {
+        requestAnimationFrame(gameLoop);
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        state.elapsedTime += dt;
+
+        updateTrafficLights(state.elapsedTime);
+        updateMatchRules(dt);
+        updatePlayerCar(dt, state.elapsedTime);
+        updateRunnerAI(dt, state.elapsedTime);
+        updateLuckyBoxes(dt, state.elapsedTime);
+        updateParticles(dt);
+        updateCamera(dt, state.elapsedTime);
+
+        if (state.phase === 'headstart' || state.phase === 'playing') {
+          updateHUD();
+          updateScreenMarker();
+          drawMinimap(state.elapsedTime);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // 초기화 및 실행
+      let gameInitialized = false;
+      function initGame() {
+        if (gameInitialized) return;
+        gameInitialized = true;
+        try {
+          buildCity();
+          buildTrafficSystem();
+          buildPlayerCar();
+          buildRunner();
+          buildLuckyBoxes();
+          lastTime = performance.now();
+          requestAnimationFrame(gameLoop);
+        } catch (err) {
+          console.error('게임 초기화 오류:', err);
+          document.getElementById('error-message').textContent = '게임 초기화 중 오류가 발생했습니다: ' + err.message;
+          document.getElementById('error-overlay').classList.remove('hidden');
+        }
+      }
+
+      if (document.readyState === 'complete') {
+        initGame();
+      } else {
+        window.addEventListener('load', initGame);
+      }
+    })();
+  </script>
+</body>
+</html>

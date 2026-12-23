@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔨 쏙쏙 두더지 잡기</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none; /* 빠르게 클릭할 때 글자가 드래그되지 않게 막음 */
+    }
+
+    body {
+      background: linear-gradient(135deg, #166534, #14532d);
+      color: #ffffff;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    /* 게임 전체 카드 */
+    .game-card {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      background: #15803d;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      border: 4px solid #4ade80;
+    }
+
+    /* 제목 */
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      margin-bottom: 14px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 상단 점수 / 남은 시간 / 최고 점수 */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .hud-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      color: #bbf7d0;
+      margin-bottom: 2px;
+    }
+
+    .hud-value {
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    /* 3x3 두더지 구멍 격자 */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      padding: 10px 0;
+    }
+
+    /* 각각의 두더지 구멍 */
+    .hole {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: radial-gradient(circle at 50% 60%, #29180d 0%, #1a0f08 75%);
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow: inset 0 10px 18px rgba(0, 0, 0, 0.7), 0 4px 0 #166534;
+      cursor: pointer;
+    }
+
+    /* 구멍 속에서 올라오는 캐릭터(두더지/황금두더지/폭탄) */
+    .mole {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -100%; /* 처음에는 구멍 아래에 숨어 있음 */
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 56px;
+      transition: bottom 0.14s ease-out;
+      pointer-events: none;
+    }
+
+    /* 위로 쏙 올라왔을 때 */
+    .hole.up .mole {
+      bottom: 6%;
+    }
+
+    /* 맞았을 때 찌그러지는 느낌 */
+    .hole.hit .mole {
+      transform: scale(0.75) translateY(10px);
+      filter: brightness(1.4);
+    }
+
+    /* 하단 버튼 영역 */
+    .controls {
+      margin-top: 18px;
+      display: flex;
+      justify-content: center;
+    }
+
+    button {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #0f172a;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 40px;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.45);
+      transition: transform 0.12s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    button:active {
+      transform: scale(0.95);
+    }
+
+    /* 점수 팝업 (+1, +2, -1) */
+    .popup {
+      position: absolute;
+      left: 50%;
+      top: 35%;
+      transform: translateX(-50%);
+      font-size: 26px;
+      font-weight: bold;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      animation: floatUp 0.55s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes floatUp {
+      from {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      to {
+        opacity: 0;
+        transform: translate(-50%, -44px);
+      }
+    }
+
+    /* 시작/종료 안내 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(20, 83, 45, 0.92);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 20;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .overlay h2 {
+      font-size: 32px;
+      margin-bottom: 10px;
+    }
+
+    .overlay p {
+      font-size: 16px;
+      color: #dcfce7;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .new-record {
+      color: #fde047;
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-card">
+    <h1>🔨 쏙쏙 두더지 잡기</h1>
+
+    <!-- 상단 정보판 -->
+    <div class="hud">
+      <div class="hud-box">
+        <div class="hud-label">점수</div>
+        <div class="hud-value" id="score-text">0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">남은 시간</div>
+        <div class="hud-value" id="time-text">30</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">최고 점수</div>
+        <div class="hud-value" id="best-text">0</div>
+      </div>
+    </div>
+
+    <!-- 3x3 두더지 구멍 -->
+    <div class="grid" id="grid"></div>
+
+    <!-- 시작 화면 오버레이 -->
+    <div class="overlay" id="start-overlay">
+      <h2>두더지를 잡아라!</h2>
+      <p>
+        🐹 일반 두더지: <b>+1점</b><br />
+        👑 황금 두더지: <b>+2점</b><br />
+        💣 폭탄: <b>-1점</b> (누르지 마세요!)
+      </p>
+      <button id="start-btn">시작하기</button>
+    </div>
+
+    <!-- 종료 화면 오버레이 -->
+    <div class="overlay hidden" id="end-overlay">
+      <h2 id="final-score">끝! 내 점수: 0</h2>
+      <p id="best-result">최고 점수: 0</p>
+      <div id="new-record" class="new-record hidden">🎉 신기록 달성!</div>
+      <button id="restart-btn">다시 하기</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // [설정 값 모음]
+    // ==========================================
+    const GAME_TIME = 30;                  // 제한 시간 (초)
+    const HOLE_COUNT = 9;                  // 구멍 개수 (3x3)
+    const BEST_KEY = "mole_game_best";     // 최고 점수 저장 이름
+
+    // HTML 요소 가져오기
+    const grid = document.getElementById("grid");
+    const scoreText = document.getElementById("score-text");
+    const timeText = document.getElementById("time-text");
+    const bestText = document.getElementById("best-text");
+    const startOverlay = document.getElementById("start-overlay");
+    const endOverlay = document.getElementById("end-overlay");
+    const finalScore = document.getElementById("final-score");
+    const bestResult = document.getElementById("best-result");
+    const newRecordEl = document.getElementById("new-record");
+    const startBtn = document.getElementById("start-btn");
+    const restartBtn = document.getElementById("restart-btn");
+
+    // 게임 상태 변수
+    let holes = [];
+    let score = 0;
+    let timeLeft = GAME_TIME;
+    let isPlaying = false;
+    let lastHoleIndex = -1;
+    let timerId = null;
+    let peepTimeoutId = null;
+    let audioCtx = null;
+
+    // 효과음 (외부 파일 없이 Web Audio API 사용)
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "golden") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(980, audioCtx.currentTime);
+        } else if (type === "normal") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(620, audioCtx.currentTime);
+        } else {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+        }
+
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.12);
+      } catch (err) {}
+    }
+
+    // 최고 점수 불러오기 / 저장하기
+    function getBestScore() {
+      try {
+        const saved = localStorage.getItem(BEST_KEY);
+        return saved ? Number(saved) : 0;
+      } catch (err) {
+        return 0;
+      }
+    }
+
+    function saveBestScore(value) {
+      try {
+        localStorage.setItem(BEST_KEY, String(value));
+      } catch (err) {}
+    }
+
+    // 3x3 구멍 만들기
+    function createHoles() {
+      grid.innerHTML = "";
+      holes = [];
+
+      for (let i = 0; i < HOLE_COUNT; i++) {
+        const hole = document.createElement("div");
+        hole.className = "hole";
+        hole.dataset.type = "normal";
+        hole.dataset.hit = "false";
+
+        const mole = document.createElement("div");
+        mole.className = "mole";
+        mole.textContent = "🐹";
+
+        hole.appendChild(mole);
+        // 마우스 클릭과 모바일 터치 모두 잘 되도록 click 이벤트 연결
+        hole.addEventListener("click", () => hitHole(hole));
+
+        grid.appendChild(hole);
+        holes.push(hole);
+      }
+    }
+
+    // 점수 팝업 띄우기
+    function showPopup(hole, text, color) {
+      const popup = document.createElement("div");
+      popup.className = "popup";
+      popup.textContent = text;
+      popup.style.color = color;
+      hole.appendChild(popup);
+      setTimeout(() => popup.remove(), 550);
+    }
+
+    // 구멍을 클릭/터치했을 때
+    function hitHole(hole) {
+      if (!isPlaying) return;
+      if (!hole.classList.contains("up")) return;
+      if (hole.dataset.hit === "true") return; // 이미 맞은 두더지는 중복 점수 방지
+
+      hole.dataset.hit = "true";
+      hole.classList.add("hit");
+
+      const type = hole.dataset.type;
+      if (type === "golden") {
+        score += 2;
+        playSound("golden");
+        showPopup(hole, "+2", "#fde047");
+      } else if (type === "bomb") {
+        score -= 1;
+        playSound("bomb");
+        showPopup(hole, "-1", "#fca5a5");
+      } else {
+        score += 1;
+        playSound("normal");
+        showPopup(hole, "+1", "#86efac");
+      }
+
+      scoreText.textContent = score;
+
+      setTimeout(() => {
+        hole.classList.remove("up", "hit");
+      }, 120);
+    }
+
+    // 무작위 구멍에서 두더지 올라오게 하기
+    function peep() {
+      if (!isPlaying) return;
+
+      // 시간이 지날수록 조금씩 빨라지게 설정
+      const progress = (GAME_TIME - timeLeft) / GAME_TIME;
+      const minTime = Math.max(380, 650 - progress * 240);
+      const maxTime = Math.max(600, 1050 - progress * 380);
+      const duration = minTime + Math.random() * (maxTime - minTime);
+
+      // 방금 나온 구멍과 다른 구멍 선택
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * HOLE_COUNT);
+      } while (idx === lastHoleIndex);
+      lastHoleIndex = idx;
+
+      const hole = holes[idx];
+      const mole = hole.querySelector(".mole");
+
+      // 20% 폭탄, 15% 황금 두더지, 나머지 일반 두더지
+      const r = Math.random();
+      if (r < 0.2) {
+        hole.dataset.type = "bomb";
+        mole.textContent = "💣";
+      } else if (r < 0.35) {
+        hole.dataset.type = "golden";
+        mole.textContent = "👑";
+      } else {
+        hole.dataset.type = "normal";
+        mole.textContent = "🐹";
+      }
+
+      hole.dataset.hit = "false";
+      hole.classList.remove("hit");
+      hole.classList.add("up");
+
+      peepTimeoutId = setTimeout(() => {
+        hole.classList.remove("up", "hit");
+        if (isPlaying) peep();
+      }, duration);
+    }
+
+    // 게임 시작
+    function startGame() {
+      score = 0;
+      timeLeft = GAME_TIME;
+      isPlaying = true;
+      lastHoleIndex = -1;
+
+      scoreText.textContent = "0";
+      timeText.textContent = String(GAME_TIME);
+      bestText.textContent = String(getBestScore());
+
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+
+      // 모든 구멍 초기화
+      holes.forEach((hole) => hole.classList.remove("up", "hit"));
+
+      peep();
+
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        timeLeft -= 1;
+        timeText.textContent = String(timeLeft);
+
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    // 게임 종료
+    function endGame() {
+      isPlaying = false;
+      clearInterval(timerId);
+      clearTimeout(peepTimeoutId);
+      holes.forEach((hole) => hole.classList.remove("up", "hit"));
+
+      const prevBest = getBestScore();
+      let isNew = false;
+      if (score > prevBest) {
+        saveBestScore(score);
+        isNew = true;
+      }
+
+      const best = isNew ? score : prevBest;
+      bestText.textContent = String(best);
+      finalScore.textContent = `끝! 내 점수: ${score}`;
+      bestResult.textContent = `최고 점수: ${best}`;
+
+      if (isNew) {
+        newRecordEl.classList.remove("hidden");
+      } else {
+        newRecordEl.classList.add("hidden");
+      }
+
+      endOverlay.classList.remove("hidden");
+    }
+
+    // 초기 실행
+    createHoles();
+    bestText.textContent = String(getBestScore());
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+  </script>
+</body>
+</html>

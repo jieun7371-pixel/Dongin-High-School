@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>검 강화</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+
+    @keyframes animSuccess {
+      0% { transform: scale(1) rotate(0deg); }
+      35% { transform: scale(1.22) rotate(-8deg); }
+      70% { transform: scale(0.95) rotate(6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes animFail {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-4deg); }
+      40% { transform: translateX(8px) rotate(4deg); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 3px); }
+      40% { transform: translate(5px, -3px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+
+    @keyframes sparkFly {
+      0% { opacity: 1; transform: translate(0, 0) scale(0.8); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.3); }
+    }
+
+    .anim-success {
+      animation: animSuccess 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-fail {
+      animation: animFail 0.38s ease-in-out;
+    }
+
+    .shake-card {
+      animation: shakeCard 0.35s ease-in-out;
+    }
+
+    .spark {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      pointer-events: none;
+      animation: sparkFly 0.65s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 flex items-center justify-center min-h-screen">
+  <div id="gameCard" class="w-full max-w-md bg-slate-900/90 border border-slate-700/80 rounded-3xl shadow-2xl p-4 sm:p-5 space-y-4">
+    <!-- 상단 헤더 & 지갑 -->
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <div class="text-[11px] font-bold text-slate-400">
+          최고 기록: <span id="bestLevelText" class="text-amber-300">+0강</span>
+        </div>
+        <div class="text-lg font-black tracking-tight text-white flex items-center gap-1.5">
+          <span id="walletDiffLabel" class="px-2 py-0.5 text-xs rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30">쉬움</span>
+          <span id="goldText">60,000 G</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="soundToggleBtn" type="button" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm transition" title="사운드">🔊</button>
+        <button id="statsBtn" type="button" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm transition" title="통계">📊</button>
+        <button id="questBtn" type="button" class="relative p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm transition" title="미션">
+          🏆
+          <span id="questBadgeDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 난이도 선택 -->
+    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-slate-800">
+      <button type="button" data-diff="easy" class="diff-btn py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow">쉬움</button>
+      <button type="button" data-diff="normal" class="diff-btn py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white">보통</button>
+      <button type="button" data-diff="hard" class="diff-btn py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white">어려움</button>
+    </div>
+
+    <!-- 검 전시 스테이지 -->
+    <div id="stage" class="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-800/80 to-slate-950/90 border border-slate-700/70 p-4">
+      <div id="weaponAura" class="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-300 opacity-0"></div>
+
+      <div class="relative z-10 flex items-center justify-between mb-2">
+        <span id="levelBadge" class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-400 text-slate-950">+0강</span>
+        <button id="codexBtn" type="button" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+          📖 도감 (<span id="codexProgressText">1</span>/31)
+        </button>
+      </div>
+
+      <div class="relative z-10 flex flex-col items-center justify-center py-3">
+        <div id="weaponIcon" class="relative w-28 h-28 flex items-center justify-center select-none"></div>
+        <div id="weaponName" class="mt-2 text-base font-extrabold text-amber-200">낡은 나무 검</div>
+      </div>
+
+      <!-- 확률 표시 -->
+      <div class="relative z-10 grid grid-cols-3 gap-2 text-center text-xs bg-slate-950/70 border border-slate-800 rounded-xl p-2 mt-1">
+        <div>
+          <div class="text-slate-400">성공</div>
+          <div class="font-extrabold text-emerald-400"><span id="successRateText">100</span>%</div>
+        </div>
+        <div>
+          <div class="text-slate-400">실패</div>
+          <div class="font-extrabold text-amber-300"><span id="failRateText">0</span>%</div>
+        </div>
+        <div>
+          <div class="text-slate-400">파괴</div>
+          <div class="font-extrabold text-rose-400"><span id="destroyRateText">0</span>%</div>
+        </div>
+      </div>
+
+      <!-- 타이밍 게이지 -->
+      <div id="timingBox" class="hidden relative z-10 mt-3 p-2.5 rounded-xl bg-slate-950/90 border border-amber-400/50">
+        <div class="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1.5">
+          <span>⚡ 노란 구역에서 멈추세요! (+15%)</span>
+          <span>버튼 또는 SPACE</span>
+        </div>
+        <div id="timingTrack" class="relative h-5 w-full rounded-full bg-slate-800 overflow-hidden cursor-pointer border border-slate-700">
+          <div id="timingZone" class="absolute top-0 bottom-0 left-[38%] w-[24%] bg-amber-400/45 border-x-2 border-amber-300"></div>
+          <div id="timingCursor" class="absolute top-0 bottom-0 w-1.5 bg-white shadow-[0_0_8px_#fff] rounded-full" style="left: 0%;"></div>
+        </div>
+      </div>
+
+      <div id="resultMsg" class="relative z-10 h-6 mt-2 text-sm font-bold text-slate-300 text-center">검을 강화해 보세요!</div>
+    </div>
+
+    <!-- 기운 게이지 -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-xs font-bold">
+        <span id="feverLabel" class="text-amber-300">🔥 기운 게이지 (실패 시 +25%)</span>
+        <span id="feverText" class="text-slate-200">0%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+        <div id="feverBar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- 보호권 바 -->
+    <div class="flex items-center gap-2">
+      <button id="shieldToggleBtn" type="button" class="flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all bg-slate-800 border-slate-600 text-slate-300">
+        🛡️ 보호권 OFF (0장)
+      </button>
+      <button id="buyShieldBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white transition">
+        구매 (<span id="shieldCountText" class="hidden">0</span>5,000 G)
+      </button>
+    </div>
+
+    <!-- 주요 강화 버튼 2종 -->
+    <div class="grid grid-cols-2 gap-2">
+      <button id="enhanceBtn" type="button" class="py-3 px-3 rounded-2xl font-black text-sm bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 shadow-lg transition active:scale-95">
+        <div>⚔️ 일반 강화</div>
+        <div class="text-[11px] font-bold opacity-90"><span id="costText">275</span> G</div>
+      </button>
+
+      <button id="timingEnhanceBtn" type="button" class="py-3 px-3 rounded-2xl font-black text-sm bg-gradient-to-b from-cyan-400 to-blue-600 hover:from-cyan-300 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 shadow-lg transition active:scale-95">
+        <div>⚡ 타이밍 강화</div>
+        <div class="text-[11px] font-bold opacity-90"><span id="timingCostText">385</span> G · +15%</div>
+      </button>
+    </div>
+
+    <!-- 보조 액션 버튼 -->
+    <div class="grid grid-cols-3 gap-2">
+      <button id="sellBtn" type="button" disabled class="py-2 px-2 rounded-xl text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 disabled:bg-slate-800/60 disabled:text-slate-500 text-emerald-300 border border-emerald-500/30 disabled:border-slate-800 transition">
+        💰 판매 (+<span id="sellText">0</span>G)
+      </button>
+      <button id="workBtn" type="button" class="py-2 px-2 rounded-xl text-xs font-bold bg-sky-600/20 hover:bg-sky-600/30 disabled:bg-slate-800 disabled:text-slate-400 text-sky-300 border border-sky-500/30 transition">
+        ⛏️ 알바 (+2,000G)
+      </button>
+      <button id="resetSwordBtn" type="button" class="py-2 px-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        🔄 검 초기화
+      </button>
+    </div>
+  </div>
+
+  <!-- 도감 모달 -->
+  <div id="codexModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md max-h-[82vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 p-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h2 class="text-base font-black text-amber-300">📖 검 도감 (+0 ~ +30강)</h2>
+        <button id="closeCodexBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">닫기</button>
+      </div>
+      <div id="codexGrid" class="grid grid-cols-3 gap-2 overflow-y-auto pt-3"></div>
+    </div>
+  </div>
+
+  <!-- 통계 모달 -->
+  <div id="statsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-4 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <h2 class="text-base font-black text-cyan-300">📊 플레이 통계</h2>
+        <button id="closeStatsBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">닫기</button>
+      </div>
+      <div id="statsBody" class="space-y-2 text-xs text-slate-200"></div>
+    </div>
+  </div>
+
+  <!-- 미션 모달 -->
+  <div id="questModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-4 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <h2 class="text-base font-black text-amber-300">🏆 업적 & 미션</h2>
+        <button id="closeQuestBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">닫기</button>
+      </div>
+      <div id="questList" class="space-y-2 max-h-[65vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_LEVEL = 30;
+    const SHIELD_PRICE = 5000;
+    const WORK_GOLD = 2000;
+    const WORK_COOLDOWN = 5;
+    const BEST_KEY = 'sword_enhance_best_level_v1';
+
+    const WEAPON_TIERS = [
+      {
+        minLv: 0,
+        name: '낡은 나무 검',
+        auraColor: 'transparent',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><rect x="29" y="10" width="6" height="30" rx="2" fill="#b45309" stroke="#78350f" stroke-width="1.5"/><rect x="23" y="39" width="18" height="4" rx="1.5" fill="#92400e"/><rect x="30" y="43" width="4" height="9" rx="1.5" fill="#78350f"/><circle cx="32" cy="54" r="2.5" fill="#d97706"/></g></svg>`
+      },
+      {
+        minLv: 3,
+        name: '견습생의 철검',
+        auraColor: 'rgba(148, 163, 184, 0.35)',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><polygon points="32,7 36,14 36,40 28,40 28,14" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/><line x1="32" y1="12" x2="32" y2="38" stroke="#94a3b8" stroke-width="1.5"/><rect x="22" y="40" width="20" height="4.5" rx="1.5" fill="#475569"/><rect x="30" y="44.5" width="4" height="9" rx="1.5" fill="#92400e"/><circle cx="32" cy="55" r="2.5" fill="#cbd5e1"/></g></svg>`
+      },
+      {
+        minLv: 7,
+        name: '푸른 서리 검',
+        auraColor: 'rgba(56, 189, 248, 0.45)',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><polygon points="32,6 37,15 36,40 28,40 27,15" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.5"/><line x1="32" y1="11" x2="32" y2="38" stroke="#e0f2fe" stroke-width="1.5"/><path d="M21 40 L32 37 L43 40 L38 44 L26 44 Z" fill="#0369a1"/><rect x="30" y="44" width="4" height="9" rx="1.5" fill="#1e293b"/><circle cx="32" cy="55" r="2.5" fill="#38bdf8"/></g></svg>`
+      },
+      {
+        minLv: 10,
+        name: '번개의 성검',
+        auraColor: 'rgba(250, 204, 21, 0.5)',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><polygon points="32,5 37.5,15 36,40 28,40 26.5,15" fill="#fef08a" stroke="#eab308" stroke-width="1.5"/><polyline points="32,12 29,21 34,22 30,33" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 40 Q32 35 44 40 L40 44.5 L24 44.5 Z" fill="#ca8a04"/><rect x="30" y="44.5" width="4" height="9" rx="1.5" fill="#7c2d12"/><circle cx="32" cy="55" r="2.8" fill="#facc15"/></g></svg>`
+      },
+      {
+        minLv: 16,
+        name: '업화의 대검',
+        auraColor: 'rgba(249, 115, 22, 0.55)',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><polygon points="32,4 38.5,15 37,40 27,40 25.5,15" fill="#fdba74" stroke="#ea580c" stroke-width="1.6"/><line x1="32" y1="10" x2="32" y2="38" stroke="#fff7ed" stroke-width="1.6"/><path d="M19 40 L26 36 L32 41 L38 36 L45 40 L40 45 L24 45 Z" fill="#9a3412"/><rect x="29.5" y="45" width="5" height="9" rx="1.5" fill="#450a0a"/><circle cx="32" cy="55.5" r="3" fill="#fb923c"/></g></svg>`
+      },
+      {
+        minLv: 23,
+        name: '천공의 신검',
+        auraColor: 'rgba(192, 132, 252, 0.65)',
+        svg: `<svg viewBox="0 0 64 64" class="w-24 h-24 drop-shadow"><g transform="rotate(45 32 32)"><polygon points="32,3 39,15 37,40 27,40 25,15" fill="#f5d0fe" stroke="#a855f7" stroke-width="1.6"/><line x1="32" y1="9" x2="32" y2="38" stroke="#ffffff" stroke-width="1.8"/><path d="M18 40 L27 35 L32 41 L37 35 L46 40 L40 45 L24 45 Z" fill="#7e22ce"/><rect x="29.5" y="45" width="5" height="9" rx="1.5" fill="#3b0764"/><circle cx="32" cy="55.5" r="3.2" fill="#e879f9"/></g></svg>`
+      }
+    ];
+
+    let difficulty = 'easy';
+    let level = 0;
+    let bestLevel = 0;
+    let shields = 0;
+    let shieldEnabled = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let lastWorkTime = 0;
+    let workTimerId = null;
+
+    // 타이밍 게이지 상태
+    let timingActive = false;
+    let timingPos = 0;
+    let timingDir = 1;
+    let timingRafId = null;
+    const TIMING_ZONE_START = 38;
+    const TIMING_ZONE_END = 62;
+
+    // 난이도별 상태 저장소 (골드, 검 강화 단계, 기운 게이지 분리)
+    const DIFF_CONFIG = {
+      easy: { label: '쉬움', startGold: 60000, costMult: 0.55, rateBonus: 12, destroyMult: 0.65 },
+      normal: { label: '보통', startGold: 20000, costMult: 1.0, rateBonus: 0, destroyMult: 1.0 },
+      hard: { label: '어려움', startGold: 15000, costMult: 1.35, rateBonus: -8, destroyMult: 1.3 }
+    };
+
+    const diffStates = {
+      easy: { gold: 60000, level: 0, fever: 0 },
+      normal: { gold: 20000, level: 0, fever: 0 },
+      hard: { gold: 15000, level: 0, fever: 0 }
+    };
+
+    // 도감 해금 단계(0~30)
+    const unlockedLevels = new Set([0]);
+
+    // 플레이 통계
+    const stats = {
+      attempts: 0,
+      successes: 0,
+      failures: 0,
+      destructions: 0,
+      timingHits: 0,
+      workCount: 0
+    };
+
+    // 업적 & 미션
+    const quests = [
+      { id: 'lv5', title: '+5강 달성하기', target: 5, getProgress: () => bestLevel, rewardGold: 8000, claimed: false },
+      { id: 'lv12', title: '+12강 달성하기', target: 12, getProgress: () => bestLevel, rewardGold: 25000, claimed: false },
+      { id: 'timing5', title: '타이밍 황금 구역 5회 적중', target: 5, getProgress: () => stats.timingHits, rewardGold: 12000, claimed: false },
+      { id: 'try20', title: '강화 20회 시도하기', target: 20, getProgress: () => stats.attempts, rewardGold: 10000, claimed: false }
+    ];
+
+    try {
+      const savedBest = Number(localStorage.getItem(BEST_KEY) || '0');
+      if (!Number.isNaN(savedBest) && savedBest >= 0) bestLevel = savedBest;
+    } catch (e) {
+      bestLevel = 0;
+    }
+
+    // DOM 요소 참조
+    const gameCard = document.getElementById('gameCard');
+    const stage = document.getElementById('stage');
+    const weaponAura = document.getElementById('weaponAura');
+    const weaponIcon = document.getElementById('weaponIcon');
+    const weaponName = document.getElementById('weaponName');
+    const levelBadge = document.getElementById('levelBadge');
+    const bestLevelText = document.getElementById('bestLevelText');
+    const walletDiffLabel = document.getElementById('walletDiffLabel');
+    const goldText = document.getElementById('goldText');
+    const successRateText = document.getElementById('successRateText');
+    const failRateText = document.getElementById('failRateText');
+    const destroyRateText = document.getElementById('destroyRateText');
+    const resultMsg = document.getElementById('resultMsg');
+    const feverLabel = document.getElementById('feverLabel');
+    const feverText = document.getElementById('feverText');
+    const feverBar = document.getElementById('feverBar');
+    const shieldToggleBtn = document.getElementById('shieldToggleBtn');
+    const buyShieldBtn = document.getElementById('buyShieldBtn');
+    const shieldCountText = document.getElementById('shieldCountText');
+    const enhanceBtn = document.getElementById('enhanceBtn');
+    const timingEnhanceBtn = document.getElementById('timingEnhanceBtn');
+    const costText = document.getElementById('costText');
+    const timingCostText = document.getElementById('timingCostText');
+    const sellBtn = document.getElementById('sellBtn');
+    const sellText = document.getElementById('sellText');
+    const workBtn = document.getElementById('workBtn');
+    const resetSwordBtn = document.getElementById('resetSwordBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const codexBtn = document.getElementById('codexBtn');
+    const codexProgressText = document.getElementById('codexProgressText');
+    const codexModal = document.getElementById('codexModal');
+    const closeCodexBtn = document.getElementById('closeCodexBtn');
+    const codexGrid = document.getElementById('codexGrid');
+    const statsBtn = document.getElementById('statsBtn');
+    const statsModal = document.getElementById('statsModal');
+    const closeStatsBtn = document.getElementById('closeStatsBtn');
+    const statsBody = document.getElementById('statsBody');
+    const questBtn = document.getElementById('questBtn');
+    const questBadgeDot = document.getElementById('questBadgeDot');
+    const questModal = document.getElementById('questModal');
+    const closeQuestBtn = document.getElementById('closeQuestBtn');
+    const questList = document.getElementById('questList');
+    const timingBox = document.getElementById('timingBox');
+    const timingTrack = document.getElementById('timingTrack');
+    const timingCursor = document.getElementById('timingCursor');
+
+    // Web Audio 효과음
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'fail') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else if (type === 'destroy') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.28);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+      } catch (e) {
+        // 오디오 미지원 환경 무시
+      }
+    }
+
+    function getWeaponTier(lv) {
+      let current = WEAPON_TIERS[0];
+      for (const tier of WEAPON_TIERS) {
+        if (lv >= tier.minLv) current = tier;
+      }
+      return current;
+    }
+
+    function getBaseCost(lv) {
+      const mult = DIFF_CONFIG[difficulty].costMult;
+      return Math.max(100, Math.round((500 + lv * lv * 140) * mult));
+    }
+
+    function getTimingCost(lv) {
+      return Math.round(getBaseCost(lv) * 1.4);
+    }
+
+    function getSellPrice(lv) {
+      if (lv <= 0) return 0;
+      return Math.round((400 + lv * lv * 180) * DIFF_CONFIG[difficulty].costMult);
+    }
+
+    function getRates(lv, fever, bonus = 0) {
+      if (lv >= MAX_LEVEL) {
+        return { success: 0, fail: 0, destroy: 0 };
+      }
+      const cfg = DIFF_CONFIG[difficulty];
+      const feverBonus = fever >= 100 ? 25 : 0;
+      let success = Math.max(8, Math.min(100, 100 - lv * 3.2 + cfg.rateBonus + feverBonus + bonus));
+      if (lv === 0 && bonus === 0 && fever < 100 && difficulty !== 'hard') {
+        success = 100;
+      }
+      const remaining = Math.max(0, 100 - success);
+      const destroyRatio = lv < 4 ? 0 : Math.min(0.65, (lv - 3) * 0.035 * cfg.destroyMult);
+      const destroy = Math.round(remaining * destroyRatio * 10) / 10;
+      const fail = Math.max(0, Math.round((remaining - destroy) * 10) / 10);
+      return {
+        success: Math.round(success * 10) / 10,
+        fail,
+        destroy
+      };
+    }
+
+    function triggerAnim(el, className) {
+      if (!el) return;
+      el.classList.remove(className);
+      void el.offsetWidth;
+      el.classList.add(className);
+    }
+
+    function spawnSparks(count = 14) {
+      if (!stage) return;
+      const colors = ['#fde047', '#38bdf8', '#f472b6', '#34d399', '#fb923c'];
+      for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const dist = 45 + Math.random() * 55;
+        spark.className = 'spark w-2 h-2 rounded-full';
+        spark.style.backgroundColor = colors[i % colors.length];
+        spark.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        spark.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        stage.appendChild(spark);
+        setTimeout(() => spark.remove(), 700);
+      }
+    }
+
+    function syncCurrentDiffState() {
+      const cur = diffStates[difficulty];
+      cur.level = level;
+      if (level > bestLevel) {
+        bestLevel = level;
+        try {
+          localStorage.setItem(BEST_KEY, String(bestLevel));
+        } catch (e) {}
+      }
+      unlockedLevels.add(level);
+    }
+
+    function updateWorkButton() {
+      const elapsed = (Date.now() - lastWorkTime) / 1000;
+      const rem = Math.ceil(WORK_COOLDOWN - elapsed);
+      if (lastWorkTime > 0 && rem > 0) {
+        workBtn.disabled = true;
+        workBtn.textContent = `⏳ 알바 (${rem}초)`;
+      } else {
+        workBtn.disabled = false;
+        workBtn.textContent = `⛏️ 알바 (+${WORK_GOLD.toLocaleString()}G)`;
+        if (workTimerId) {
+          clearInterval(workTimerId);
+          workTimerId = null;
+        }
+      }
+    }
+
+    function startWorkCooldown() {
+      lastWorkTime = Date.now();
+      updateWorkButton();
+      if (workTimerId) clearInterval(workTimerId);
+      workTimerId = setInterval(updateWorkButton, 200);
+    }
+
+    function hasClaimableQuest() {
+      return quests.some((q) => !q.claimed && q.getProgress() >= q.target);
+    }
+
+    function updateUI() {
+      const curState = diffStates[difficulty];
+      const cfg = DIFF_CONFIG[difficulty];
+      const tier = getWeaponTier(level);
+
+      walletDiffLabel.textContent = cfg.label;
+      goldText.textContent = `${curState.gold.toLocaleString()} G`;
+      bestLevelText.textContent = `+${bestLevel}강`;
+      levelBadge.textContent = `+${level}강`;
+      weaponIcon.innerHTML = tier.svg;
+      weaponName.textContent = `${tier.name} (+${level}강)`;
+      codexProgressText.textContent = String(unlockedLevels.size);
+
+      if (level >= 10) {
+        weaponAura.style.background = `radial-gradient(circle, ${tier.auraColor} 0%, transparent 72%)`;
+        weaponAura.style.opacity = '1';
+      } else {
+        weaponAura.style.opacity = '0';
+      }
+
+      const rates = getRates(level, curState.fever, 0);
+      successRateText.textContent = String(rates.success);
+      failRateText.textContent = String(rates.fail);
+      destroyRateText.textContent = String(rates.destroy);
+
+      const feverPct = Math.min(100, Math.max(0, curState.fever));
+      feverBar.style.width = `${feverPct}%`;
+      feverText.textContent = `${feverPct}%`;
+      feverLabel.textContent = feverPct >= 100
+        ? '🔥 기운 MAX! (성공률 +25% 적용 중)'
+        : '🔥 기운 게이지 (실패 시 +25%)';
+
+      shieldCountText.textContent = String(shields);
+      if (shieldEnabled && shields <= 0) shieldEnabled = false;
+      shieldToggleBtn.textContent = shieldEnabled
+        ? `🛡️ 보호권 ON (${shields}장)`
+        : `🛡️ 보호권 OFF (${shields}장)`;
+      shieldToggleBtn.className = shieldEnabled
+        ? 'flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all bg-emerald-500/20 border-emerald-400 text-emerald-300'
+        : 'flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all bg-slate-800 border-slate-600 text-slate-300';
+
+      buyShieldBtn.disabled = curState.gold < SHIELD_PRICE;
+      buyShieldBtn.textContent = `구매 (${SHIELD_PRICE.toLocaleString()} G)`;
+
+      const baseCost = getBaseCost(level);
+      const timingCost = getTimingCost(level);
+      costText.textContent = baseCost.toLocaleString();
+      timingCostText.textContent = timingCost.toLocaleString();
+
+      const isMax = level >= MAX_LEVEL || timingActive;
+      enhanceBtn.disabled = isMax || curState.gold < baseCost;
+      timingEnhanceBtn.disabled = isMax || curState.gold < timingCost;
+
+      const sellVal = getSellPrice(level);
+      sellText.textContent = sellVal.toLocaleString();
+      sellBtn.disabled = level <= 0 || timingActive;
+      resetSwordBtn.disabled = level <= 0 || timingActive;
+
+      updateWorkButton();
+      questBadgeDot.classList.toggle('hidden', !hasClaimableQuest());
+    }
+
+    function resolveEnhancement(bonusRate = 0, usedTiming = false) {
+      const curState = diffStates[difficulty];
+      const rates = getRates(level, curState.fever, bonusRate);
+      stats.attempts += 1;
+      if (usedTiming && bonusRate > 0) {
+        stats.timingHits += 1;
+      }
+
+      const roll = Math.random() * 100;
+      if (roll < rates.success) {
+        level = Math.min(MAX_LEVEL, level + 1);
+        curState.fever = 0;
+        stats.successes += 1;
+        syncCurrentDiffState();
+        playTone('success');
+        triggerAnim(weaponIcon, 'anim-success');
+        if (level >= 15) {
+          spawnSparks(18);
+          triggerAnim(gameCard, 'shake-card');
+        }
+        const tag = bonusRate > 0 ? '⚡ 타이밍 적중! ' : '';
+        resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-extrabold text-emerald-400 text-center';
+        resultMsg.textContent = `${tag}강화 성공! +${level}강 달성!`;
+      } else if (roll < rates.success + rates.fail) {
+        curState.fever = Math.min(100, curState.fever + 25);
+        stats.failures += 1;
+        syncCurrentDiffState();
+        playTone('fail');
+        triggerAnim(weaponIcon, 'anim-fail');
+        resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-amber-300 text-center';
+        resultMsg.textContent = '강화 실패! 기운 게이지 +25%';
+      } else {
+        stats.destructions += 1;
+        if (shieldEnabled && shields > 0) {
+          shields -= 1;
+          if (shields === 0) shieldEnabled = false;
+          curState.fever = Math.min(100, curState.fever + 25);
+          playTone('fail');
+          triggerAnim(weaponIcon, 'anim-fail');
+          resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-extrabold text-cyan-300 text-center';
+          resultMsg.textContent = '🛡️ 보호권 발동! 검이 파괴되지 않고 지켜졌습니다!';
+        } else {
+          level = 0;
+          curState.fever = 0;
+          syncCurrentDiffState();
+          playTone('destroy');
+          triggerAnim(weaponIcon, 'anim-fail');
+          triggerAnim(gameCard, 'shake-card');
+          resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-extrabold text-rose-400 text-center';
+          resultMsg.textContent = '💥 검이 파괴되어 +0강으로 돌아갔습니다...';
+        }
+      }
+
+      updateUI();
+    }
+
+    function stopTimingGauge(hitCheck = false) {
+      if (!timingActive) return;
+      timingActive = false;
+      if (timingRafId) {
+        cancelAnimationFrame(timingRafId);
+        timingRafId = null;
+      }
+      timingBox.classList.add('hidden');
+
+      if (hitCheck) {
+        const inZone = timingPos >= TIMING_ZONE_START && timingPos <= TIMING_ZONE_END;
+        resolveEnhancement(inZone ? 15 : 0, true);
+      } else {
+        updateUI();
+      }
+    }
+
+    function stepTimingGauge() {
+      if (!timingActive) return;
+      timingPos += timingDir * 2.2;
+      if (timingPos >= 100) {
+        timingPos = 100;
+        timingDir = -1;
+      } else if (timingPos <= 0) {
+        timingPos = 0;
+        timingDir = 1;
+      }
+      timingCursor.style.left = `calc(${timingPos}% - 3px)`;
+      timingRafId = requestAnimationFrame(stepTimingGauge);
+    }
+
+    function startTimingEnhancement() {
+      const curState = diffStates[difficulty];
+      const cost = getTimingCost(level);
+      if (level >= MAX_LEVEL || curState.gold < cost || timingActive) return;
+
+      curState.gold -= cost;
+      playTone('click');
+      timingActive = true;
+      timingPos = 0;
+      timingDir = 1;
+      timingCursor.style.left = '0%';
+      timingBox.classList.remove('hidden');
+      resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-cyan-300 text-center';
+      resultMsg.textContent = '황금 구역에서 멈춰 주세요!';
+      updateUI();
+      timingRafId = requestAnimationFrame(stepTimingGauge);
+    }
+
+    // 일반 강화
+    enhanceBtn.addEventListener('click', () => {
+      const curState = diffStates[difficulty];
+      const cost = getBaseCost(level);
+      if (level >= MAX_LEVEL || curState.gold < cost || timingActive) return;
+      curState.gold -= cost;
+      resolveEnhancement(0, false);
+    });
+
+    // 타이밍 강화 시작 또는 게이지 멈추기
+    timingEnhanceBtn.addEventListener('click', () => {
+      if (timingActive) {
+        stopTimingGauge(true);
+      } else {
+        startTimingEnhancement();
+      }
+    });
+
+    timingTrack.addEventListener('click', () => {
+      if (timingActive) stopTimingGauge(true);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && timingActive) {
+        e.preventDefault();
+        stopTimingGauge(true);
+      }
+    });
+
+    // 보호권 구매 및 토글
+    buyShieldBtn.addEventListener('click', () => {
+      const curState = diffStates[difficulty];
+      if (curState.gold < SHIELD_PRICE) return;
+      curState.gold -= SHIELD_PRICE;
+      shields += 1;
+      shieldEnabled = true;
+      playTone('click');
+      resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-indigo-300 text-center';
+      resultMsg.textContent = '🛡️ 보호권을 구매하고 활성화했습니다!';
+      updateUI();
+    });
+
+    shieldToggleBtn.addEventListener('click', () => {
+      if (shields <= 0) {
+        resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-slate-400 text-center';
+        resultMsg.textContent = '보유한 보호권이 없습니다.';
+        return;
+      }
+      shieldEnabled = !shieldEnabled;
+      playTone('click');
+      updateUI();
+    });
+
+    // 판매
+    sellBtn.addEventListener('click', () => {
+      if (level <= 0 || timingActive) return;
+      const price = getSellPrice(level);
+      diffStates[difficulty].gold += price;
+      level = 0;
+      diffStates[difficulty].fever = 0;
+      syncCurrentDiffState();
+      playTone('success');
+      resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-extrabold text-emerald-300 text-center';
+      resultMsg.textContent = `💰 검을 판매해 +${price.toLocaleString()} G를 얻었습니다!`;
+      updateUI();
+    });
+
+    // 알바 (5초 쿨타임)
+    workBtn.addEventListener('click', () => {
+      const elapsed = (Date.now() - lastWorkTime) / 1000;
+      if (lastWorkTime > 0 && elapsed < WORK_COOLDOWN) return;
+      diffStates[difficulty].gold += WORK_GOLD;
+      stats.workCount += 1;
+      startWorkCooldown();
+      playTone('success');
+      resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-sky-300 text-center';
+      resultMsg.textContent = `⛏️ 알바 완료! +${WORK_GOLD.toLocaleString()} G 획득`;
+      updateUI();
+    });
+
+    // 검 초기화
+    resetSwordBtn.addEventListener('click', () => {
+      if (level <= 0 || timingActive) return;
+      level = 0;
+      diffStates[difficulty].fever = 0;
+      syncCurrentDiffState();
+      playTone('click');
+      resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-slate-200 text-center';
+      resultMsg.textContent = '🔄 검을 +0강으로 초기화했습니다.';
+      updateUI();
+    });
+
+    // 난이도 전환 (골드·검·기운 각자 유지)
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextDiff = btn.dataset.diff;
+        if (!nextDiff || nextDiff === difficulty) return;
+        stopTimingGauge(false);
+        diffStates[difficulty].level = level;
+        difficulty = nextDiff;
+        level = diffStates[difficulty].level;
+        unlockedLevels.add(level);
+
+        document.querySelectorAll('.diff-btn').forEach((b) => {
+          const active = b.dataset.diff === difficulty;
+          b.className = active
+            ? 'diff-btn py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow'
+            : 'diff-btn py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white';
+        });
+
+        playTone('click');
+        resultMsg.className = 'relative z-10 h-6 mt-2 text-sm font-bold text-amber-200 text-center';
+        resultMsg.textContent = `${DIFF_CONFIG[difficulty].label} 난이도로 전환했습니다.`;
+        updateUI();
+      });
+    });
+
+    // 사운드 토글
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playTone('click');
+    });
+
+    // 도감 모달
+    function renderCodex() {
+      codexGrid.innerHTML = '';
+      for (let lv = 0; lv <= MAX_LEVEL; lv++) {
+        const tier = getWeaponTier(lv);
+        const owned = unlockedLevels.has(lv);
+        const card = document.createElement('div');
+        card.className = owned
+          ? 'p-2 rounded-xl bg-slate-800/90 border border-amber-400/40 flex flex-col items-center text-center'
+          : 'p-2 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col items-center text-center opacity-50';
+        card.innerHTML = `
+          <div class="w-10 h-10 flex items-center justify-center ${owned ? '' : 'grayscale'}">${tier.svg}</div>
+          <div class="text-[11px] font-black text-amber-300 mt-1">+${lv}강</div>
+          <div class="text-[10px] text-slate-300 truncate w-full">${owned ? tier.name : '미해금'}</div>
+        `;
+        codexGrid.appendChild(card);
+      }
+    }
+
+    codexBtn.addEventListener('click', () => {
+      renderCodex();
+      codexModal.classList.remove('hidden');
+      codexModal.classList.add('flex');
+    });
+
+    closeCodexBtn.addEventListener('click', () => {
+      codexModal.classList.add('hidden');
+      codexModal.classList.remove('flex');
+    });
+
+    // 통계 모달
+    function renderStats() {
+      const rate = stats.attempts > 0 ? ((stats.successes / stats.attempts) * 100).toFixed(1) : '0.0';
+      statsBody.innerHTML = `
+        <div class="flex justify-between p-2 rounded-lg bg-slate-800/70"><span>총 강화 시도</span><span class="font-bold">${stats.attempts}회</span></div>
+        <div class="flex justify-between p-2 rounded-lg bg-slate-800/70"><span>성공 / 실패 / 파괴</span><span class="font-bold">${stats.successes} / ${stats.failures} / ${stats.destructions}</span></div>
+        <div class="flex justify-between p-2 rounded-lg bg-slate-800/70"><span>누적 성공률</span><span class="font-bold text-emerald-400">${rate}%</span></div>
+        <div class="flex justify-between p-2 rounded-lg bg-slate-800/70"><span>타이밍 황금 구역 적중</span><span class="font-bold text-cyan-300">${stats.timingHits}회</span></div>
+        <div class="flex justify-between p-2 rounded-lg bg-slate-800/70"><span>알바 완료 횟수</span><span class="font-bold text-sky-300">${stats.workCount}회</span></div>
+      `;
+    }
+
+    statsBtn.addEventListener('click', () => {
+      renderStats();
+      statsModal.classList.remove('hidden');
+      statsModal.classList.add('flex');
+    });
+
+    closeStatsBtn.addEventListener('click', () => {
+      statsModal.classList.add('hidden');
+      statsModal.classList.remove('flex');
+    });
+
+    // 미션 모달
+    function renderQuests() {
+      questList.innerHTML = '';
+      quests.forEach((q) => {
+        const prog = Math.min(q.target, q.getProgress());
+        const canClaim = !q.claimed && q.getProgress() >= q.target;
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-white">${q.title}</div>
+            <div class="text-[11px] text-slate-400">진행: ${prog}/${q.target} · 보상: +${q.rewardGold.toLocaleString()} G</div>
+          </div>
+          <button type="button" data-qid="${q.id}" class="claim-quest-btn px-3 py-1.5 rounded-lg text-xs font-bold ${
+            q.claimed
+              ? 'bg-slate-700 text-slate-400 cursor-default'
+              : canClaim
+                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                : 'bg-slate-900 text-slate-500 cursor-not-allowed'
+          }" ${q.claimed || !canClaim ? 'disabled' : ''}>
+            ${q.claimed ? '완료' : canClaim ? '수령' : '진행중'}
+          </button>
+        `;
+        questList.appendChild(row);
+      });
+
+      questList.querySelectorAll('.claim-quest-btn:not([disabled])').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetQuest = quests.find((item) => item.id === btn.dataset.qid);
+          if (!targetQuest || targetQuest.claimed || targetQuest.getProgress() < targetQuest.target) return;
+          targetQuest.claimed = true;
+          diffStates[difficulty].gold += targetQuest.rewardGold;
+          playTone('success');
+          renderQuests();
+          updateUI();
+        });
+      });
+    }
+
+    questBtn.addEventListener('click', () => {
+      renderQuests();
+      questModal.classList.remove('hidden');
+      questModal.classList.add('flex');
+    });
+
+    closeQuestBtn.addEventListener('click', () => {
+      questModal.classList.add('hidden');
+      questModal.classList.remove('flex');
+    });
+
+    // 초기 화면 렌더링
+    updateUI();
+  </script>
+</body>
+</html>

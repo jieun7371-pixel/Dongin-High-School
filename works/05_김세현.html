@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>COSMOS — 은하 역학 · 빌드 05.3</title>
+<style>
+:root{color-scheme:dark;--line:#1b2d45;--muted:#91a4bd;--text:#e9f1ff;--cyan:#62d8ff;--green:#7ee0b0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#12233c 0,#050914 55%);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+header{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#07101ddd;position:relative;z-index:3}.brand{font-weight:850;letter-spacing:.16em}.brand span{color:var(--cyan)}.sub{color:var(--muted);font-size:11px;letter-spacing:.14em;margin-top:2px}.status{font-size:11px;color:var(--green);border:1px solid #245744;border-radius:30px;padding:5px 10px}
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 286px;height:calc(100vh - 62px)}aside{background:#091322ef;overflow:auto;padding:16px;border-right:1px solid var(--line);z-index:2}aside.right{border-right:0;border-left:1px solid var(--line)}
+h2{font-size:11px;color:#8fa8c8;letter-spacing:.16em;margin:8px 0 13px;text-transform:uppercase}.section{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:15px}
+label{display:flex;justify-content:space-between;align-items:center;color:#c9d8eb;font-size:12px;margin:10px 0 5px}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#61cfff}
+select,button{background:#122238;color:var(--text);border:1px solid #28415f;border-radius:8px;padding:9px 10px;font:inherit}select{width:100%}button{cursor:pointer;touch-action:manipulation}button:hover{border-color:var(--cyan);background:#17304b}button.primary{background:#126087;border-color:#2e9bc5}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions button{font-size:12px}
+#view{position:relative;min-width:0;overflow:hidden;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}.hud{position:absolute;pointer-events:none;left:18px;top:16px;color:#c6d7ed;text-shadow:0 2px 8px #000;font-size:11px;letter-spacing:.08em}.hud strong{display:block;font-size:17px;color:white;letter-spacing:.04em;margin-bottom:3px}.help{position:absolute;bottom:16px;left:18px;color:#a5b8d1;font-size:11px;background:#07101dbb;padding:8px 11px;border:1px solid #20344d;border-radius:8px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{padding:10px;background:#0e1d30;border:1px solid #1e344d;border-radius:9px;min-width:0}.metric small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.metric b{font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.note{font-size:11px;color:#9db0c8;line-height:1.55}.pill{display:inline-block;font-size:10px;padding:3px 7px;border-radius:20px;background:#142d42;color:#8edfff;margin:2px 3px 2px 0}#selected{font-size:12px;color:#d6e5f8;line-height:1.6;min-height:65px}footer{font-size:10px;color:#7187a2;margin-top:12px}
+@media(min-width:621px) and (max-width:900px){main{grid-template-columns:220px minmax(220px,1fr) 250px}aside{padding:12px}.metric{padding:7px}.metric b{font-size:13px}}
+@media(max-width:620px){body{overflow:auto}header{height:55px;padding:0 12px}main{height:auto;min-height:calc(100vh - 55px);display:flex;flex-direction:column}#view{height:55vh;min-height:320px;order:0}aside{order:1;border-right:0;border-top:1px solid var(--line);overflow:visible}.right{display:block!important;order:2;border-left:0!important}.hud{top:10px;left:10px}.help{bottom:8px;left:8px}}
+</style></head><body>
+<header><div><div class="brand">COSMOS <span>/</span> 은하 역학</div><div class="sub">대화형 물리 시뮬레이션 연구실 · 빌드 05.3</div></div><div class="status" id="runstate">● 시뮬레이션 실행 중</div></header>
+<main><aside>
+<div class="section"><h2>시뮬레이션 설정</h2><label>시나리오</label><select id="scenario"><option value="galaxy">우리은하형 은하</option><option value="cluster">고밀도 성단</option><option value="collapse">분자 구름 붕괴</option><option value="scatter">중력 산란</option></select>
+<div class="actions" style="margin-top:10px"><button class="primary" id="toggle">Ⅱ 일시정지</button><button id="reset">↻ 초기화</button><button id="step">1단계 진행</button><button id="center">◎ 시점 재설정</button></div>
+<label>시뮬레이션 속도 <output id="speedV">1.0×</output></label><input id="speed" type="range" min=".1" max="4" step=".1" value="1">
+<label>중력 배율 <output id="gravV">1.00</output></label><input id="grav" type="range" min=".1" max="3" step=".05" value="1">
+</div>
+<div class="section"><h2>은하 퍼텐셜</h2>
+<label>은하 원반 질량 <output id="diskV">1.00</output></label><input id="disk" type="range" min=".1" max="3" step=".05" value="1">
+<label>은하 팽대부 질량 <output id="bulgeV">0.35</output></label><input id="bulge" type="range" min="0" max="1.5" step=".05" value=".35">
+<label>암흑물질 헤일로 질량 <output id="haloV">1.20</output></label><input id="halo" type="range" min=".1" max="4" step=".05" value="1.2">
+<label>국소 중력 <output id="localV">0.80</output></label><input id="local" type="range" min="0" max="2" step=".05" value=".8">
+</div>
+<div class="section"><h2>성간 가스 · SPH</h2>
+<label>가스 입자 수 <output id="gasNV">180</output></label><input id="gasN" type="range" min="40" max="420" step="10" value="180">
+<label>초기 열에너지 <output id="tempV">0.18</output></label><input id="temp" type="range" min=".02" max=".8" step=".01" value=".18">
+<label>평활화 길이 <output id="smoothV">1.15</output></label><input id="smooth" type="range" min=".5" max="2.5" step=".05" value="1.15">
+<div class="note">가스 입자 수와 초기 열에너지 설정은 초기화 후 적용됩니다.</div>
+</div>
+<div class="section"><h2>별 형성 모형</h2>
+<label>별 형성 임계값 <output id="thresholdV">0.50</output></label><input id="threshold" type="range" min=".1" max="2" step=".05" value=".5">
+<label>강착 반경 <output id="accreteV">0.85</output></label><input id="accrete" type="range" min=".25" max="1.8" step=".05" value=".85">
+<label>별 형성 비율 <output id="rateV">0.35</output></label><input id="rate" type="range" min=".05" max="1" step=".05" value=".35">
+<label style="justify-content:flex-start;gap:8px"><input type="checkbox" id="formation" checked> 원시별 형성 활성화</label>
+<div class="note">별 형성은 높은 SPH 밀도와 음의 속도 발산(수렴 흐름)을 조건으로 합니다. 가스의 질량과 운동량은 싱크 입자 방식의 원시별로 이전됩니다.</div>
+</div>
+<div class="section"><h2>화면 표시</h2>
+<label style="justify-content:flex-start;gap:8px"><input type="checkbox" id="trails" checked> 궤도 흔적</label>
+<label style="justify-content:flex-start;gap:8px"><input type="checkbox" id="gasVisible" checked> 가스 입자 표시</label>
+<label style="justify-content:flex-start;gap:8px"><input type="checkbox" id="labels" checked> 좌표 격자 표시</label>
+</div></aside>
+<section id="view"><div id="loading" style="position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;background:#0b1a2c;border:1px solid #31506e;border-radius:10px;color:#d9edff">실행하려면 파일을 Safari에서 여세요. ChatGPT 미리보기에서는 시뮬레이션 스크립트가 실행되지 않을 수 있습니다.</div><div id="startupError" hidden style="position:absolute;z-index:5;left:16px;right:16px;top:50%;transform:translateY(-50%);padding:14px;background:#351722;border:1px solid #a64b63;border-radius:10px;color:#ffe1e8;white-space:pre-wrap;overflow-wrap:anywhere"></div><div class="hud"><strong id="sceneTitle">우리은하 · 모형</strong><span id="sceneSub">은하 퍼텐셜 + 다체 중력 + SPH</span></div><div class="help">드래그: 회전 · 스크롤/두 손가락: 확대·축소 · 클릭: 천체 선택</div></section>
+<aside class="right"><div class="section"><h2>실시간 진단</h2><div class="metrics">
+<div class="metric"><small>시뮬레이션 시간</small><b id="time">0.00</b></div><div class="metric"><small>질량을 가진 천체</small><b id="bodies">0</b></div>
+<div class="metric"><small>가스 입자 수</small><b id="gasCount">0</b></div><div class="metric"><small>생성된 원시별</small><b id="formed">0</b></div>
+<div class="metric"><small>가스 질량</small><b id="gasMass">0.00</b></div><div class="metric"><small>항성 질량</small><b id="starMass">0.00</b></div>
+<div class="metric"><small>운동에너지</small><b id="kin">0.000</b></div><div class="metric"><small>퍼텐셜 에너지</small><b id="pot">0.000</b></div>
+<div class="metric"><small>평균 가스 밀도</small><b id="density">0.000</b></div><div class="metric"><small>질량 오차</small><b id="massError">0.000%</b></div>
+<div class="metric"><small>각운동량 크기 |L|</small><b id="ang">0.000</b></div><div class="metric"><small>에너지 변화율</small><b id="energyDrift">0.000%</b></div>
+</div></div>
+<div class="section"><h2>선택한 천체</h2><div id="selected">3차원 화면에서 천체 또는 원시별을 선택하세요.</div></div>
+<div class="section"><h2>적용된 물리 모형</h2><div><span class="pill">뉴턴 역학 다체 중력</span><span class="pill">리프프로그 적분법</span><span class="pill">미야모토–나가이 퍼텐셜</span><span class="pill">플러머 퍼텐셜</span><span class="pill">NFW 헤일로</span><span class="pill">웬들랜드 C2 SPH</span><span class="pill">싱크 입자 강착</span></div></div>
+<div class="section"><h2>모형의 한계</h2><p class="note">무차원 단위를 사용하는 교육·연구용 근사 모형입니다. 고정된 해석적 은하 퍼텐셜은 은하 시나리오에서만 적용됩니다. 천체와 가스는 연화된 뉴턴 중력으로 상호작용합니다. 가스 압력에는 3차원 웬들랜드 C2 SPH 커널과 이상기체 상태방정식을 사용합니다.</p><p class="note">포함되지 않은 요소: 일반상대성이론, 자기장, 복사 전달, 화학 반응, 핵반응 네트워크, 초신성 피드백, 적응형 시간 간격, 우주 팽창. 별 형성과 강착 과정은 단순화된 처방으로 구현되어 있습니다.</p></div>
+<footer>COSMOS 빌드 05.3 · 별도 표기가 없으면 모형 단위를 사용합니다.</footer></aside></main>
+
+<script type="module">
+(async()=>{
+  let THREE;
+  const loadWithTimeout = (url, ms=9000) => Promise.race([
+    import(url),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error("라이브러리 응답 시간 초과")),ms))
+  ]);
+  try {
+    THREE = await loadWithTimeout("https://esm.sh/three@0.160.0");
+  } catch (primaryError) {
+    try {
+      THREE = await loadWithTimeout("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+    } catch (fallbackError) {
+      const box=document.getElementById("startupError");
+      document.getElementById("loading")?.remove();
+      box.hidden=false;
+      box.textContent="3D 엔진을 불러오지 못했습니다. CDN 접속이 차단되었거나 네트워크 응답이 없습니다. 페이지를 인터넷에 연결된 브라우저에서 열어 주세요. (첫 번째 오류: "+primaryError.message+" / 두 번째 오류: "+fallbackError.message+")";
+      return;
+    }
+  }
+  try {
+
+(()=>{
+const $=id=>document.getElementById(id),val=id=>+$(id).value,fmt=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):"—";
+let scene,camera,renderer,raycaster,mouse,gas=[],bodies=[],selected=null,paused=false,time=0,formed=0,initialMass=0,initialEnergy=0,lastDiag=0,accumulator=0;
+const eps=.12,baseDt=.004,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x050914);scene.fog=new THREE.FogExp2(0x050914,.008);
+ camera=new THREE.PerspectiveCamera(55,1,.1,600);camera.position.set(0,15,27);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));$("view").appendChild(renderer.domElement);
+ raycaster=new THREE.Raycaster();mouse=new THREE.Vector2();scene.add(new THREE.AmbientLight(0x8ba9d1,.65));
+ let light=new THREE.PointLight(0x8bcfff,2,100);light.position.set(0,12,0);scene.add(light);
+ let bg=new THREE.BufferGeometry(),pts=[];for(let i=0;i<2200;i++){let r=160*Math.random(),a=Math.random()*Math.PI*2,y=(Math.random()-.5)*100;pts.push(Math.cos(a)*r,y,Math.sin(a)*r)}
+ bg.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));scene.add(new THREE.Points(bg,new THREE.PointsMaterial({color:0x9bb8db,size:.12,transparent:true,opacity:.7})));
+ let grid=new THREE.GridHelper(50,50,0x29405a,0x14263a);grid.position.y=-.08;grid.name="grid";scene.add(grid);
+ let pointers=new Map(),theta=0,phi=1.1,rad=31,down=null,moved=false;
+ const cameraSet=()=>{camera.position.set(rad*Math.sin(phi)*Math.sin(theta),rad*Math.cos(phi),rad*Math.sin(phi)*Math.cos(theta));camera.lookAt(0,0,0)};
+ renderer.domElement.addEventListener("pointerdown",e=>{renderer.domElement.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});down={x:e.clientX,y:e.clientY,id:e.pointerId};moved=false});
+ renderer.domElement.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;let old=pointers.get(e.pointerId),dx=e.clientX-old.x,dy=e.clientY-old.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1){if(Math.abs(e.clientX-down.x)+Math.abs(e.clientY-down.y)>5)moved=true;theta-=dx*.006;phi=Math.max(.15,Math.min(2.9,phi+dy*.006));cameraSet()}
+ else if(pointers.size===2){let a=[...pointers.values()],prevA=V(old.x,old.y,0),other=[...pointers.entries()].find(([id])=>id!==e.pointerId)?.[1];if(other){let oldDist=Math.hypot(old.x-other.x,old.y-other.y),newDist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(oldDist>0)rad=Math.max(7,Math.min(100,rad*oldDist/Math.max(1,newDist)));cameraSet();moved=true}}
+ });
+ const pointerEnd=e=>{if(down&&down.id===e.pointerId&&!moved&&pointers.size===1){let rect=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-rect.left)/rect.width)*2-1;mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);let hits=raycaster.intersectObjects([...bodies.map(b=>b.mesh),...gas.map(g=>g.mesh)]);if(hits.length){selected=[...bodies,...gas].find(o=>o.mesh===hits[0].object)||null;showSelected()}}pointers.delete(e.pointerId);if(pointers.size===0)down=null};
+ renderer.domElement.addEventListener("pointerup",pointerEnd);renderer.domElement.addEventListener("pointercancel",pointerEnd);
+ renderer.domElement.addEventListener("wheel",e=>{rad=Math.max(7,Math.min(100,rad+e.deltaY*.025));cameraSet()},{passive:true});
+ $("center").onclick=()=>{theta=0;phi=1.1;rad=31;cameraSet()};resize();window.addEventListener("resize",resize);animate()
+}
+function resize(){if(!renderer)return;let w=$("view").clientWidth,h=$("view").clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)}
+function sphere(color,size){let m=new THREE.Mesh(new THREE.SphereGeometry(size,10,8),new THREE.MeshBasicMaterial({color}));scene.add(m);return m}
+function addBody(pos,vel,mass,type="star",name="Star"){let b={kind:"body",pos:pos.clone(),vel:vel.clone(),mass,type,name,mesh:sphere(type==="protostar"?0xffad65:0xffe3a0,type==="protostar"?.22:Math.max(.12,Math.min(.5,.12+Math.cbrt(mass)*.09))),trail:[]};b.mesh.position.copy(pos);bodies.push(b);return b}
+function addGas(pos,vel,mass,u){let g={kind:"gas",pos:pos.clone(),vel:vel.clone(),mass,u,mesh:sphere(0x3b9fdb,.065),rho:0,div:0,acc:V()};g.mesh.position.copy(pos);gas.push(g);return g}
+function randDisk(rmin,rmax){let a=Math.random()*Math.PI*2,r=rmin+Math.random()*(rmax-rmin),z=(Math.random()-.5)*.4;return V(Math.cos(a)*r,z,Math.sin(a)*r)}
+function reset(){
+ for(let b of bodies){scene.remove(b.mesh);if(b.line){scene.remove(b.line);b.line.geometry.dispose()}}for(let g of gas)scene.remove(g.mesh);
+ bodies=[];gas=[];selected=null;time=0;formed=0;accumulator=0;paused=false;$("toggle").textContent="Ⅱ 일시정지";$("runstate").textContent="● 시뮬레이션 실행 중";
+ let sc=$("scenario").value,n=val("gasN"),cloud=sc==="collapse"?3.5:sc==="cluster"?5:sc==="scatter"?4:11;
+ if(sc==="galaxy"){addBody(V(),V(),8,"star","은하 중심 질량");for(let i=0;i<22;i++){let p=randDisk(3,14),r=Math.hypot(p.x,p.z);let vc=Math.sqrt(Math.max(.01,r*(-galaxyRadialAccel(p).x*p.x/r-galaxyRadialAccel(p).z*p.z/r)));addBody(p,V(-p.z/r*vc,0,p.x/r*vc),.18+Math.random()*.22,"star","원반 항성 "+(i+1))}}
+ else if(sc==="cluster"){for(let i=0;i<30;i++){let p=V((Math.random()-.5)*8,(Math.random()-.5)*5,(Math.random()-.5)*8);addBody(p,V((Math.random()-.5)*.2,(Math.random()-.5)*.2,(Math.random()-.5)*.2),.3+Math.random()*.5,"star","성단 항성 "+(i+1))}}
+ else if(sc==="collapse"){for(let i=0;i<4;i++)addBody(V((Math.random()-.5)*.8,0,(Math.random()-.5)*.8),V(),.2,"star","초기 씨앗 질량 "+(i+1))}
+ else{addBody(V(-4,0,0),V(0,0,.65),1.5,"star","질량 천체 A");addBody(V(4,0,0),V(0,0,-.65),1.5,"star","질량 천체 B");addBody(V(0,0,7),V(-.9,0,0),.4,"star","시험 천체")}
+ for(let i=0;i<n;i++){let p=randDisk(.5,cloud),v=sc==="collapse"?p.clone().normalize().multiplyScalar(-.16):V(-p.z*.025,0,p.x*.025);addGas(p,v,.012,val("temp"))}
+ initialMass=massTotal();initialEnergy=energy().total;updateSceneText();diagnostics();showSelected();if(sc==="collapse"){$("threshold").value=".5";$("thresholdV").textContent=".50"}else if(sc==="galaxy"){$("threshold").value=".5";$("thresholdV").textContent=".50"}
+}
+function updateSceneText(){let s=$("scenario").value;$("sceneTitle").textContent=({galaxy:"우리은하 · 모형",cluster:"DENSE STELLAR CLUSTER",collapse:"MOLECULAR CLOUD COLLAPSE",scatter:"GRAVITATIONAL SCATTERING"})[s];$("sceneSub").textContent=s==="galaxy"?"축대칭 은하 퍼텐셜 + 국소 다체 중력 + SPH":s==="collapse"?"자체 중력 + SPH 압력 + 싱크 입자 형성":"연화된 뉴턴 다체 중력 + SPH 가스"}
+function galaxyRadialAccel(p){let x=p.x,z=p.z,r2=x*x+z*z,y=p.y,md=val("disk"),mb=val("bulge"),mh=val("halo"),a=V(),aa=3.2,bb=.35,B=Math.sqrt(y*y+bb*bb),den=Math.pow(r2+Math.pow(aa+B,2),1.5);a.x+=-md*x/den;a.z+=-md*z/den;a.y+=-md*(aa+B)*y/(B*den);let rr=Math.sqrt(r2+y*y)+.15;a.add(p.clone().multiplyScalar(-mb/Math.pow(rr*rr+1.4*1.4,1.5)));let rs=5,xx=rr/rs,ff=Math.log(1+xx)-xx/(1+xx),norm=Math.log(3)-2/3,mag=-mh*ff/(norm*(rr*rr+1e-5));a.add(p.clone().multiplyScalar(mag/rr));return a.multiplyScalar(val("grav"))}
+function galaxyPhi(p){let r2=p.x*p.x+p.z*p.z,y=p.y,aa=3.2,bb=.35,B=Math.sqrt(y*y+bb*bb),rr=Math.sqrt(r2+y*y)+.15,x=rr/5,norm=Math.log(3)-2/3;return-val("grav")*(val("disk")/Math.sqrt(r2+Math.pow(aa+B,2))+val("bulge")/Math.sqrt(rr*rr+1.4*1.4)+val("halo")*Math.log(1+x)/(norm*Math.max(rr,1e-3)))}
+function bodyAcceleration(){let acc=bodies.map(()=>V());for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){let d=bodies[j].pos.clone().sub(bodies[i].pos),q=d.lengthSq()+eps*eps,k=val("local")/(q*Math.sqrt(q));acc[i].add(d.clone().multiplyScalar(k*bodies[j].mass));acc[j].add(d.clone().multiplyScalar(-k*bodies[i].mass))}
+ for(let i=0;i<bodies.length;i++)for(let g of gas){let d=g.pos.clone().sub(bodies[i].pos),q=d.lengthSq()+eps*eps;acc[i].add(d.multiplyScalar(val("local")*g.mass/(q*Math.sqrt(q))))}
+ if($("scenario").value==="galaxy")for(let i=0;i<bodies.length;i++)acc[i].add(galaxyRadialAccel(bodies[i].pos));return acc}
+function wendland(q,h){if(q>=2)return 0;let s=1-q/2;return 21/(16*Math.PI*h*h*h)*s*s*s*s*(2*q+1)}
+function wendlandGrad(q,h){if(q<=0||q>=2)return 0;let s=1-q/2;return -5*21/(16*Math.PI*h*h*h*h)*q*s*s*s}
+function sphForces(){
+ let h=val("smooth");for(let g of gas){g.rho=0;g.div=0;g.acc=V()}
+ for(let i=0;i<gas.length;i++){let a=gas[i];for(let j=0;j<gas.length;j++){let b=gas[j],d=b.pos.clone().sub(a.pos),r=d.length();if(r<2*h){a.rho+=b.mass*wendland(r/h,h);if(i!==j&&r>1e-9)a.div+=b.mass/Math.max(b.rho,.0001)*a.vel.clone().sub(b.vel).dot(d)*wendlandGrad(r/h,h)/r}}a.rho=Math.max(a.rho,.0001)}
+ // Recompute divergence after density estimates are available.
+ for(let i=0;i<gas.length;i++){let a=gas[i];a.div=0;for(let j=0;j<gas.length;j++){if(i===j)continue;let b=gas[j],d=b.pos.clone().sub(a.pos),r=d.length();if(r>1e-9&&r<2*h)a.div+=b.mass/Math.max(b.rho,.0001)*a.vel.clone().sub(b.vel).dot(d)*wendlandGrad(r/h,h)/r}}
+ const gamma=5/3;
+ for(let i=0;i<gas.length;i++){let a=gas[i],Pa=(gamma-1)*a.rho*a.u;for(let j=i+1;j<gas.length;j++){let b=gas[j],d=a.pos.clone().sub(b.pos),r=d.length();if(r>1e-9&&r<2*h){let grad=wendlandGrad(r/h,h),Pb=(gamma-1)*b.rho*b.u,coef=-b.mass*(Pa/(a.rho*a.rho)+Pb/(b.rho*b.rho))*grad/r;a.acc.add(d.clone().multiplyScalar(coef));b.acc.add(d.clone().multiplyScalar(-coef*a.mass/b.mass))}}}
+ // Pairwise softened gas self-gravity.
+ for(let i=0;i<gas.length;i++)for(let j=i+1;j<gas.length;j++){let a=gas[i],b=gas[j],d=b.pos.clone().sub(a.pos),q=d.lengthSq()+eps*eps,k=val("local")/(q*Math.sqrt(q));a.acc.add(d.clone().multiplyScalar(k*b.mass));b.acc.add(d.clone().multiplyScalar(-k*a.mass))}
+}
+function allAccelerations(){let ba=bodyAcceleration();sphForces();let ga=gas.map(g=>g.acc.clone());for(let i=0;i<gas.length;i++){let g=gas[i];for(let b of bodies){let d=b.pos.clone().sub(g.pos),q=d.lengthSq()+eps*eps;ga[i].add(d.multiplyScalar(val("local")*b.mass/(q*Math.sqrt(q))))}if($("scenario").value==="galaxy")ga[i].add(galaxyRadialAccel(g.pos))}return{ba,ga}}
+function starFormation(){if(!$("formation").checked||gas.length<5)return;let threshold=val("threshold"),radius=val("accrete"),rate=val("rate"),candidates=gas.filter(g=>g.rho>threshold&&g.div<0).sort((a,b)=>b.rho-a.rho);for(let seed of candidates.slice(0,2)){if(!gas.includes(seed))continue;let group=gas.filter(g=>g.pos.distanceTo(seed.pos)<radius);if(group.length<5)continue;let goal=group.reduce((s,g)=>s+g.mass,0)*rate,picked=[],acc=0;for(let g of group){picked.push(g);acc+=g.mass;if(acc>=goal)break}let M=picked.reduce((s,g)=>s+g.mass,0);if(M<.025)continue;let p=V(),v=V();for(let g of picked){p.add(g.pos.clone().multiplyScalar(g.mass));v.add(g.vel.clone().multiplyScalar(g.mass))}p.multiplyScalar(1/M);v.multiplyScalar(1/M);for(let g of picked){scene.remove(g.mesh);gas.splice(gas.indexOf(g),1)}addBody(p,v,M,"protostar","원시별 "+(++formed))}}
+function stepSim(dt){let a=allAccelerations();for(let i=0;i<bodies.length;i++)bodies[i].vel.add(a.ba[i].clone().multiplyScalar(dt*.5));for(let i=0;i<gas.length;i++)gas[i].vel.add(a.ga[i].clone().multiplyScalar(dt*.5));for(let b of bodies)b.pos.add(b.vel.clone().multiplyScalar(dt));for(let g of gas)g.pos.add(g.vel.clone().multiplyScalar(dt));a=allAccelerations();for(let i=0;i<bodies.length;i++){bodies[i].vel.add(a.ba[i].clone().multiplyScalar(dt*.5));bodies[i].mesh.position.copy(bodies[i].pos)}for(let i=0;i<gas.length;i++){gas[i].vel.add(a.ga[i].clone().multiplyScalar(dt*.5));gas[i].mesh.position.copy(gas[i].pos)}time+=dt;starFormation();if($("trails").checked)updateTrails();else clearTrails()}
+function updateTrails(){for(let b of bodies){if(b.type==="protostar")continue;b.trail.push(b.pos.clone());if(b.trail.length>100)b.trail.shift();if(!b.line){b.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(b.trail),new THREE.LineBasicMaterial({color:0x5c9fc9,transparent:true,opacity:.45}));scene.add(b.line)}else b.line.geometry.setFromPoints(b.trail)}}
+function clearTrails(){for(let b of bodies){if(b.line){scene.remove(b.line);b.line.geometry.dispose();b.line=null}b.trail=[]}}
+function massTotal(){return bodies.reduce((s,b)=>s+b.mass,0)+gas.reduce((s,g)=>s+g.mass,0)}
+function energy(){let k=0,p=0;for(let b of bodies)k+=.5*b.mass*b.vel.lengthSq();for(let g of gas)k+=.5*g.mass*g.vel.lengthSq();for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)p-=val("local")*bodies[i].mass*bodies[j].mass/Math.sqrt(bodies[i].pos.distanceToSquared(bodies[j].pos)+eps*eps);for(let i=0;i<gas.length;i++){for(let j=i+1;j<gas.length;j++)p-=val("local")*gas[i].mass*gas[j].mass/Math.sqrt(gas[i].pos.distanceToSquared(gas[j].pos)+eps*eps);for(let b of bodies)p-=val("local")*gas[i].mass*b.mass/Math.sqrt(gas[i].pos.distanceToSquared(b.pos)+eps*eps)}if($("scenario").value==="galaxy"){for(let b of bodies)p+=b.mass*galaxyPhi(b.pos);for(let g of gas)p+=g.mass*galaxyPhi(g.pos)}for(let g of gas)k+=g.mass*g.u;return{k,p,total:k+p}}
+function angularMomentum(){let L=V();for(let b of bodies)L.add(b.pos.clone().cross(b.vel).multiplyScalar(b.mass));for(let g of gas)L.add(g.pos.clone().cross(g.vel).multiplyScalar(g.mass));return L.length()}
+function diagnostics(){let en=energy(),density=gas.reduce((s,g)=>s+g.rho,0);$("time").textContent=fmt(time,2);$("bodies").textContent=bodies.length;$("gasCount").textContent=gas.length;$("formed").textContent=formed;$("gasMass").textContent=fmt(gas.reduce((s,g)=>s+g.mass,0),3);$("starMass").textContent=fmt(bodies.reduce((s,b)=>s+b.mass,0),3);$("kin").textContent=fmt(en.k);$("pot").textContent=fmt(en.p);$("density").textContent=fmt(gas.length?density/gas.length:0);$("massError").textContent=fmt(Math.abs(massTotal()-initialMass)/Math.max(initialMass,1e-9)*100,4)+"%";$("ang").textContent=fmt(angularMomentum());$("energyDrift").textContent=fmt(initialEnergy?Math.abs(en.total-initialEnergy)/Math.max(Math.abs(initialEnergy),1e-9)*100:0,3)+"%"}
+function showSelected(){let s=$("selected");if(!selected){s.textContent="3차원 화면에서 천체 또는 원시별을 선택하세요.";return}s.innerHTML="<b>"+selected.name+"</b><br>분류: "+(selected.type||"가스 입자")+"<br>질량: "+fmt(selected.mass,4)+" 모형 단위<br>위치: ("+[selected.pos.x,selected.pos.y,selected.pos.z].map(x=>fmt(x,2)).join(", ")+")<br>속력: "+fmt(selected.vel.length(),3)}
+function animate(){requestAnimationFrame(animate);if(!paused){accumulator+=baseDt*val("speed");let loops=0;while(accumulator>=baseDt&&loops<8){stepSim(baseDt);accumulator-=baseDt;loops++}}for(let g of gas)g.mesh.visible=$("gasVisible").checked;scene.getObjectByName("grid").visible=$("labels").checked;if(selected)showSelected();if(time-lastDiag>.15){diagnostics();lastDiag=time}renderer.render(scene,camera)}
+function bindRange(id,out,dec=2){$(id).addEventListener("input",()=>{$(out).textContent=fmt(val(id),dec)})}
+["speed","grav","disk","bulge","halo","local","gasN","temp","smooth","threshold","accrete","rate"].forEach(id=>bindRange(id,id+"V",id==="gasN"?0:2));
+$("toggle").onclick=()=>{paused=!paused;$("toggle").textContent=paused?"▶ 재개":"Ⅱ 일시정지";$("runstate").textContent=paused?"● 시뮬레이션 일시정지":"● 시뮬레이션 실행 중"};
+$("reset").onclick=reset;$("step").onclick=()=>{paused=true;$("toggle").textContent="▶ 재개";$("runstate").textContent="● 시뮬레이션 일시정지";stepSim(baseDt);diagnostics()};$("scenario").onchange=reset;
+init3D();reset();diagnostics();$("loading")?.remove();
+})();
+
+  } catch (error) {
+    const box=document.getElementById("startupError");
+    box.hidden=false;
+    box.textContent="시뮬레이션 초기화 오류: "+(error?.stack||error?.message||String(error));
+    console.error(error);
+  }
+})();
+</script></body></html>

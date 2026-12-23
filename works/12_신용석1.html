@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>오방결투</title>
+<meta name="claude:search" content="오방결투는 AI와 겨루는 턴제 카드 배틀 게임이다. 한국 설화에서 온 유닛 62종과 마법·함정 38종으로 덱을 짜고, 소환과 제물, 공격·수비 표시, 함정 발동으로 상대 LP 8000을 0으로 만든다. 검붉은 옻칠 바탕에 자개 문양을 박은 카드가 특징이며 덱 만들기, 카드 도감, 난이도가 다른 상대 여섯이 있다. 유희왕 같은 트레이딩 카드 게임, TCG, card duel game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Song+Myung&display=swap" rel="stylesheet">
+<style>
+/* 나전칠기: 검붉은 옻칠 바탕, 자개 선, 주홍 한 가지 강조색. 두 테마 모두 같은 밤의 색 */
+:root{color-scheme:dark;--lac:#260c13;--lac2:#3a141d;--lac3:#54202b;--red:#8f2533;--ink:#fbf1ea;--dim:#d8bdb7;--hot:#ff7355;--line:#e8cfd055;--pearl:linear-gradient(120deg,#c9f3e6,#f8d9e6 35%,#d8d2ff 65%,#c6effa);--dis:'Song Myung','Nanum Myeongjo',serif;--cw:88px;--hw:88px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--lac);color:var(--ink);font:16px/1.5 'IBM Plex Sans KR','Noto Sans KR','Apple SD Gothic Neo',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;word-break:keep-all}
+button{font:600 15px/1.2 inherit;font-family:inherit;color:var(--ink);background:var(--lac3);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#6a2a37}button:disabled{opacity:.4;cursor:default}button.go{background:var(--hot);border-color:var(--hot);color:#2b0805;font-weight:700}button.go:hover{background:#ff8d73}
+button:focus-visible,.cd:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c6effa;outline-offset:2px}
+h1,h2,h3{font-family:var(--dis);font-weight:400;line-height:1.1;margin:0}p{margin:0}
+.scr{position:absolute;inset:0;display:none;overflow:auto;overscroll-behavior:contain}.scr.on{display:block}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:18px}.head h2{font-size:30px;flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---- 카드 ---- */
+.cd{position:relative;width:var(--w,var(--cw));aspect-ratio:1/1.36;container-type:inline-size;cursor:pointer;flex:none;touch-action:manipulation}
+.in{position:absolute;inset:0;border-radius:7cqw;padding:3.4cqw;background:#cdb7a6;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 3px 9px #0009;transition:transform .22s}
+.r2 .in{background:linear-gradient(140deg,#e9f1f4,#8fa9b6 50%,#dfe9ee)}.r3 .in{background:linear-gradient(140deg,#f2c8ee,#8d5ac4 50%,#eab4dc)}
+.r4 .in{background:linear-gradient(140deg,#fff0b8,#c98a2b 45%,#ffe9a0 60%,#b87416)}.r5 .in{background:conic-gradient(from 20deg,#bff5e4,#ffcfe4,#cfc6ff,#b8f0ff,#fff3c4,#bff5e4)}
+.in img{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:4.5cqw 4.5cqw 0 0;display:block;pointer-events:none}
+.r4 .in::after,.r5 .in::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,#fff8 50%,transparent 60%);transform:translateX(-120%);animation:shine 4.5s infinite}
+@keyframes shine{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.nm{background:#2c1218;color:#fff6ee;font-size:12.6cqw;font-weight:700;line-height:1;padding:3.4cqw 1cqw;text-align:center;white-space:nowrap;letter-spacing:-.06em;overflow:hidden}.nm.lg{font-size:10.4cqw;padding:4.4cqw 0}
+.ad{background:#fbf1e6;color:#2b0f15;display:flex;justify-content:space-around;font-weight:700;font-size:15.5cqw;line-height:1;padding:3cqw 0;border-radius:0 0 4.5cqw 4.5cqw;font-variant-numeric:tabular-nums;letter-spacing:-.04em}.ad i{font-style:normal;opacity:.72}.ad.k{font-size:12.5cqw;padding:4.4cqw 0;letter-spacing:0}
+.el{position:absolute;left:5cqw;top:5cqw;width:21cqw;height:21cqw;border-radius:50%;background:#fbf1e6;color:#2b0f15;font:400 14cqw/21cqw var(--dis);text-align:center}
+.sr{position:absolute;right:5cqw;top:5cqw;background:#260c13d9;color:#ffe6a8;border-radius:5cqw;font-size:12cqw;font-weight:700;line-height:1;padding:3cqw 4cqw}
+.bk{position:absolute;inset:0;border-radius:7cqw;background:repeating-conic-gradient(from 0deg at 50% 50%,#8f2533 0 15deg,#7a1c29 0 30deg);border:4cqw solid #3a0f18;box-shadow:0 0 0 1.4cqw #e7cfd6 inset,0 3px 8px #0009;display:none}
+.bk::after{content:'五';position:absolute;inset:0;margin:auto;width:46cqw;height:46cqw;border-radius:50%;background:var(--pearl);color:#4c1420;font:400 30cqw/46cqw var(--dis);text-align:center}
+.dn>.in{display:none}.dn>.bk{display:block}
+.pl{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-around;background:#fbf1e6;color:#2b0f15;border-radius:0 0 7cqw 7cqw;font-weight:700;font-size:16.5cqw;line-height:1;padding:4cqw 0;letter-spacing:-.04em;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px #0007}
+.pl span{opacity:.45}.pl .on{opacity:1}.pl .up{color:#0b6b4c}.pl .down{color:#b3261e}
+.fd .ad{visibility:hidden}.fd .pl{display:flex}.fd .sr{display:none}
+.fd.def .in{transform:rotate(-90deg) scale(.76) translateX(5%)}.fd.def .pl{border-radius:5cqw;bottom:2cqw;background:#cfe3f2}
+.tags{position:absolute;left:0;right:0;top:36%;display:flex;flex-wrap:wrap;gap:2px;justify-content:center;pointer-events:none}.tags b{background:#260c13e6;color:#c6effa;font-size:12px;line-height:1;padding:4px 6px;border-radius:6px}
+.can::before,.tgt::before,.sel::before{content:'';position:absolute;inset:-3px;border-radius:9cqw;pointer-events:none;z-index:2}
+.can::before{box-shadow:0 0 0 2px #c6effacc}.sel::before{box-shadow:0 0 0 3px #fff,0 0 18px 4px #c6effa}.tgt::before{box-shadow:0 0 0 3px var(--hot),0 0 16px 3px #ff735599;animation:pul 1s infinite alternate}
+@keyframes pul{to{opacity:.45}}
+.pv{position:absolute;left:50%;top:-9px;transform:translateX(-50%);z-index:4;background:var(--hot);color:#2b0805;font-weight:700;font-size:13px;line-height:1;padding:5px 8px;border-radius:8px;white-space:nowrap}.pv.bad{background:#cbb;color:#401}
+.off{filter:brightness(.62) saturate(.7)}
+/* 큰 카드 */
+.big{width:min(300px,100%);border-radius:16px;padding:9px;background:#cdb7a6;color:#2b0f15;margin:0 auto;box-shadow:0 14px 40px #000a}
+.big.r2{background:linear-gradient(140deg,#e9f1f4,#8fa9b6 50%,#dfe9ee)}.big.r3{background:linear-gradient(140deg,#f2c8ee,#8d5ac4 50%,#eab4dc)}.big.r4{background:linear-gradient(140deg,#fff0b8,#c98a2b 45%,#ffe9a0 60%,#b87416)}.big.r5{background:conic-gradient(from 20deg,#bff5e4,#ffcfe4,#cfc6ff,#b8f0ff,#fff3c4,#bff5e4)}
+.big header{display:flex;align-items:center;gap:8px;background:#2c1218;color:#fff6ee;border-radius:9px 9px 0 0;padding:8px 10px}.big header b{font:400 21px/1.1 var(--dis);flex:1}.big header i{font:400 15px/26px var(--dis);width:26px;height:26px;border-radius:50%;background:#fbf1e6;color:#2b0f15;text-align:center}
+.big img{width:100%;aspect-ratio:1.25;object-fit:cover;display:block}.big section{background:#fbf1e6;padding:9px 12px 11px;border-radius:0 0 9px 9px}
+.big .ln{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#7b3a42;margin-bottom:5px}.big .tx{font-size:15px;line-height:1.5;min-height:68px;white-space:pre-line}.big .fl{font-style:italic;color:#6a474b}
+.big .sts{display:flex;gap:8px;margin-top:8px;font-weight:700}.big .sts span{flex:1;background:#ecdccd;border-radius:7px;padding:5px 9px;display:flex;justify-content:space-between;font-size:14px}.big .sts b{font-size:18px;line-height:21px}
+</style></head><body>
+<style>
+#home{background:radial-gradient(120% 70% at 50% 40%,#7a1f2d,#3a111b 55%,var(--lac));overflow:hidden}
+#home.on{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:18px 16px;gap:10px}
+#home h1{font-size:clamp(52px,16vw,96px);text-align:center;background:var(--pearl);-webkit-background-clip:text;background-clip:text;color:transparent;position:relative}
+#inlay{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+#fan{position:relative;width:min(92vw,560px);height:clamp(190px,38vh,330px)}
+#fan .cd{--w:clamp(104px,21vh,184px);position:absolute;left:50%;bottom:0;transform-origin:50% 130%;margin-left:calc(var(--w)/-2);transition:transform .25s}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(420px,100%);position:relative}#menu .go{grid-column:1/-1;min-height:56px;font-size:19px}
+</style>
+<main id="home" class="scr on"><svg id="inlay" preserveAspectRatio="xMidYMid slice" viewBox="0 0 400 800" aria-hidden="true"></svg>
+<h1>오방결투</h1><div id="fan"></div>
+<nav id="menu"><button class="go" data-a="ready">결투하기</button><button id="resume" data-a="resume" style="grid-column:1/-1" hidden>하던 결투 이어서 하기</button><button data-a="deck">덱 만들기</button><button data-a="book">카드 도감</button><button data-a="rules">규칙 보기</button><button data-a="mute" id="mute1">소리 켜짐</button></nav></main>
+<style>
+#foes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.foe,.dk{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;padding:0;overflow:hidden;background:var(--lac2);font-weight:400}
+.foe img{width:100%;aspect-ratio:1.35;object-fit:cover;display:block}.foe div,.dk div{padding:7px 10px 10px;width:100%}.foe b,.dk b{font:400 20px/1.15 var(--dis);display:block}.foe small,.dk small{font-size:13px;color:var(--dim);display:block;line-height:1.35}.foe em{font-style:normal;font-size:13px;color:#ffd9a0;display:block;margin-top:3px}
+.foe.on,.dk.on{outline:3px solid var(--hot);outline-offset:-1px;background:var(--lac3)}
+#dks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.dk{flex-direction:row;align-items:center}.dk img{width:74px;height:74px;flex:none}
+.sub{font-size:22px;margin:24px 0 10px}.stick{position:sticky;bottom:0;margin:18px -16px -32px;padding:12px 16px 16px;background:linear-gradient(transparent,var(--lac) 30%)}.stick button{width:100%;max-width:480px;display:block;margin:0 auto;min-height:54px;font-size:18px}
+@media(max-width:460px){#dks{grid-template-columns:1fr}.foe b{font-size:18px}.foe small{font-size:13px}}
+</style>
+<main id="ready" class="scr"><div class="wrap"><div class="head"><button data-a="home">뒤로</button><h2>누구와 겨룰까요</h2></div><div id="foes"></div><h3 class="sub">내 덱</h3><div id="dks"></div><div class="stick"><button class="go" data-a="start">결투 시작</button></div></div></main>
+<style>
+#book .bar2{position:sticky;top:0;z-index:5;background:var(--lac);padding:12px 0 10px;display:flex;flex-direction:column;gap:9px}#book .head{margin:0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}.chips button{flex:none;min-height:40px;padding:6px 13px;border-radius:20px;background:var(--lac2)}.chips .on{background:var(--ink);color:#2b0f15}
+.flt{display:flex;gap:8px}.flt input,.flt select{flex:1;font:400 16px/1.2 inherit;font-family:inherit;color:var(--ink);background:var(--lac2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 10px;width:100%}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px;padding-top:6px}#grid .cd{--w:100%}
+.cell{display:flex;flex-direction:column;gap:5px}.cnt{display:flex;align-items:center;justify-content:space-between;font-weight:700}.cnt button{min-height:38px;width:38px;padding:0;font-size:20px}
+#dfoot{position:sticky;bottom:0;background:var(--lac2);border:1px solid var(--line);border-radius:14px;margin-top:16px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;z-index:5}#dfoot b{font-size:22px}#dfoot span{color:var(--dim);font-size:14px;flex:1 1 150px}
+@media(min-width:760px){#grid{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}}
+</style>
+<main id="book" class="scr"><div class="wrap" style="padding-top:0"><div class="bar2"><div class="head"><button data-a="home">뒤로</button><h2 id="btit">카드 도감</h2></div><div class="chips" id="slots"></div><div class="chips" id="cols"></div><div class="flt"><input id="q" type="search" placeholder="이름이나 효과 찾기" aria-label="이름이나 효과 찾기"><select id="rar" aria-label="등급"><option value="0">모든 등급</option><option value="1">일반</option><option value="2">희귀</option><option value="3">영웅</option><option value="4">전설</option><option value="5">신화</option></select></div></div><div id="grid"></div><div id="dfoot"></div></div></main>
+<style>
+#duel.on{display:flex;justify-content:center;overflow:hidden;background:radial-gradient(90% 50% at 50% 50%,#6b1c29,#3a111b 60%,var(--lac))}
+#side,#logp{display:none;width:262px;flex:none;padding:16px 14px;overflow:auto}#tbl{flex:1;max-width:760px;height:100%;display:flex;flex-direction:column;padding:6px 8px 0;gap:6px;position:relative}
+.bar{height:58px;display:flex;align-items:center;gap:8px;flex:none;border-radius:12px;background:#1d080ecc;border:1px solid var(--line);padding:4px 8px 4px 4px;position:relative}
+.bar .pf{width:48px;height:48px;border-radius:9px;flex:none}.bar .who{flex:1;line-height:1.1}.bar .who small{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .who b{font-size:23px;font-variant-numeric:tabular-nums;line-height:1.05}.lpb{height:5px;border-radius:3px;background:#0006;overflow:hidden;margin-top:2px}.lpb i{display:block;height:100%;background:var(--pearl);transition:width .4s}
+.backs{display:flex;gap:4px}.backs .sl{width:36px;height:49px;border-radius:5px;border:1px dashed var(--line)}.backs .cd{--w:36px}.backs .nm,.backs .ad,.backs .sr,.backs .el{display:none}.backs .in img{border-radius:3px}
+.pile{width:36px;height:49px;border-radius:5px;position:relative;padding:0;min-height:0;border:1px solid var(--line);background:#0004;overflow:hidden;flex:none}.pile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}.pile span{position:absolute;inset:auto 0 0;text-align:center;background:#1d080ee0;font-size:13px;line-height:17px;font-weight:700}.pile.d{background:repeating-conic-gradient(#8f2533 0 15deg,#7a1c29 0 30deg)}
+.bar.tgt{outline:3px solid var(--hot);cursor:pointer;box-shadow:0 0 18px #ff735599}.bar.tgt::before{display:none}
+.units{display:flex;justify-content:center;gap:var(--gp,7px);flex:none}.units .sl{width:var(--cw);aspect-ratio:1/1.36;border-radius:8px;border:1px solid var(--line);background:radial-gradient(circle,#e8cfd016 0 28%,transparent 29%),#1d080e55;position:relative}
+.mid{display:flex;align-items:center;gap:8px;height:46px;flex:none}.mid button{min-height:42px;padding:6px 12px;white-space:nowrap}#msg{flex:1;text-align:center;font-size:15px;line-height:1.25;font-weight:600}
+#hand{display:flex;justify-content:center;flex:none;height:calc(var(--hw)*1.36 + 14px);padding-top:10px;margin-top:auto}#hand .cd{--w:var(--hw);margin-left:calc(var(--ov,0px)*-1);transition:transform .16s}#hand .cd:first-child{margin-left:0}#hand .sel{transform:translateY(-10px);z-index:5}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+#sheet{position:absolute;left:8px;right:8px;bottom:calc(var(--hw)*1.36 + 24px);background:#fbf1e6;color:#2b0f15;border-radius:14px;padding:11px 13px 12px;z-index:20;box-shadow:0 10px 34px #000b;display:none}#sheet.on{display:block}#sheet.lo{bottom:8px}
+#sheet h3{font-size:20px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}#sheet h3 small{font:700 13px/1.2 'IBM Plex Sans KR',sans-serif;color:#7b3a42}#sheet p{font-size:15px;line-height:1.45;margin:4px 0 9px;white-space:pre-line}#sheet .bt{display:flex;gap:7px;flex-wrap:wrap}#sheet .bt button{flex:1 1 auto;background:#ecdccd;color:#2b0f15;border-color:#cdb7a6;min-height:44px;padding:8px 10px}#sheet .bt .go{background:#b3261e;border-color:#b3261e;color:#fff}
+.ft{position:fixed;z-index:35;font:400 30px/1 var(--dis);color:#fff;-webkit-text-stroke:5px #260c13;paint-order:stroke fill;pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%)}.ft.good{color:#b9f5dc}.ft.bad{color:#ff9b84}.ft.s{font-size:21px}
+#ban{position:absolute;left:0;right:0;top:50%;z-index:32;text-align:center;font:400 46px/1.7 var(--dis);background:linear-gradient(90deg,transparent,#260c13ee 22% 78%,transparent);transform:translateY(-50%);pointer-events:none;display:none}
+#show{position:absolute;inset:0;z-index:31;display:none;align-items:center;justify-content:center;background:#1d080ea8;padding:16px}#show.on{display:flex}#show .big{width:min(250px,70vw)}
+#cut{position:absolute;inset:0;z-index:33;display:none;overflow:hidden;background:#1d080ecc}#cut.on{display:block}#cut div{position:absolute;left:-10%;right:-10%;top:28%;height:44%;transform:rotate(-5deg);display:flex;align-items:center;justify-content:center;gap:4%;border-block:4px solid #fff;overflow:hidden}#cut img{height:130%;filter:drop-shadow(0 0 18px #fff8);border-radius:50%}#cut h2{font-size:clamp(38px,11vw,84px);color:#fff}#cut small{display:block;font:700 17px/1.6 'IBM Plex Sans KR',sans-serif}
+#log{font-size:14px;line-height:1.45;color:var(--dim)}#log b{color:var(--ink)}#log hr{border:0;border-top:1px solid var(--line);margin:7px 0}
+@media(min-width:1000px){#side{display:block}}@media(min-width:1260px){#logp{display:block}}@media(min-width:700px){.bar{height:66px}.bar .pf{width:56px;height:56px}.backs .sl,.pile{width:42px;height:57px}.backs .cd{--w:42px}.units{--gp:14px}}
+</style>
+<main id="duel" class="scr"><aside id="side"></aside><section id="tbl">
+<div class="bar" id="b1"></div><div class="units" id="u1"></div>
+<div class="mid"><button data-a="menu" aria-label="메뉴">메뉴</button><div id="msg" role="status"></div><button class="go" id="endb" data-a="end">턴 종료</button></div>
+<div class="units" id="u0"></div><div class="bar" id="b0"></div><div id="hand"></div>
+<div id="sheet"></div><div id="ban"></div><div id="show"></div><div id="cut"></div><canvas id="fx"></canvas></section><aside id="logp"><h3 style="font-size:20px;margin-bottom:8px">기록</h3><div id="log"></div></aside></main>
+<style>
+#modal{position:fixed;inset:0;z-index:50;background:#14050acc;display:none;align-items:center;justify-content:center;padding:14px}#modal.on{display:flex}#mbox{background:var(--lac2);border:1px solid var(--line);border-radius:18px;max-width:560px;width:100%;max-height:100%;overflow:auto;padding:18px 16px}#mbox h2{font-size:27px;margin-bottom:10px}#mbox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#mbox .row button{flex:1 1 120px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}.pick .cd{--w:100%}.kw{font-size:14px;color:var(--dim);margin:10px auto 0;max-width:300px}.kw b{color:var(--ink)}
+.rule{display:grid;gap:12px}.rule h3{font-size:20px;margin-bottom:2px}.rule p{font-size:15px;color:#ecd8d2}.cyc{display:flex;justify-content:space-between;align-items:center;gap:2px;font-weight:700;font-size:13px;margin:6px 0}.cyc i{font:400 20px/40px var(--dis);width:40px;height:40px;border-radius:50%;text-align:center;color:#fff}
+</style>
+<div id="modal" role="dialog" aria-modal="true"><div id="mbox"></div></div>
+<script>
+/* ===== 카드 데이터 =====
+   유닛: U(id, 이름, 속성, 별, 공격, 수비, 등급, 종족, 설명, 효과)
+   마법: S(id, 이름, 종류, 등급, 설명, 효과)   종류: 일반 | 장비 | 지속 | 함정
+   등급: 1 일반, 2 희귀, 3 영웅, 4 전설, 5 신화 */
+const COL = { g: { n: '청', h: '나무' }, r: { n: '적', h: '불' }, y: { n: '황', h: '땅' }, w: { n: '백', h: '쇠' }, b: { n: '흑', h: '물' } };
+const BEAT = { g: 'y', y: 'b', b: 'r', r: 'w', w: 'g' };
+const RAR = ['', '일반', '희귀', '영웅', '전설', '신화'];
+const LIMIT = [0, 3, 3, 2, 1, 1];
+const KW = {
+  직공: '상대 유닛이 있어도, 막 소환했어도 플레이어를 직접 공격할 수 있다.',
+  수호: '상대는 이 유닛을 먼저 공격해야 한다.',
+  관통: '수비 표시 유닛을 공격해도 초과한 만큼 피해를 준다.',
+  이중: '한 턴에 두 번 공격할 수 있다.',
+  불굴: '한 턴에 한 번 전투로 파괴되지 않는다.',
+  결계: '상대 카드의 효과를 받지 않는다.',
+  맹독: '이 유닛과 전투한 유닛은 파괴된다.',
+  흡혈: '상대에게 준 전투 피해만큼 LP를 회복한다.'
+};
+const ZN = 4, BN = 3, LP0 = 8000, HANDMAX = 7, ADV = 300;
+const C = {}, UNITS = [], SPELLS = [];
+const U = (id, name, col, star, atk, def, rar, race, tx, fx = {}) => { C[id] = { id, k: 'u', name, col, star, atk, def, rar, race, tx, ...fx }; if (!fx.token) UNITS.push(id); };
+const S = (id, name, kind, rar, tx, fx) => { C[id] = { id, k: kind === '함정' ? 't' : 's', name, kind, rar, tx, ...fx }; SPELLS.push(id); };
+
+/* ----- 청 · 나무 ----- */
+U('seed', '씨앗 동자', 'g', 1, 300, 600, 1, '정령', '【파괴】 내 필드에 새싹 정령(500/500)을 소환한다.', { v: 200, die: (g, me) => special(g, me, 'sprout') });
+U('sparrow', '대숲 참새 떼', 'g', 2, 800, 400, 1, '짐승', '【직공】 상대 유닛을 넘어 직접 공격할 수 있다.', { kw: ['직공'] });
+U('flower', '꽃신 낭자', 'g', 3, 1300, 1200, 1, '정령', '【소환】 내 LP를 800 회복한다.', { on: (g, me) => heal(g, me, 800) });
+U('jang', '장승 수문장', 'g', 3, 500, 2000, 1, '기물', '【수호】 상대는 이 유닛을 먼저 공격해야 한다.', { kw: ['수호'] });
+U('bamboo', '대나무 검객', 'g', 4, 1800, 1000, 1, '무사', '대숲에서 십 년, 바람만 베며 검을 익혔다. 이제 벨 것은 바람이 아니다.', { fl: 1 });
+U('duck', '솟대 오리', 'g', 2, 800, 900, 2, '기물', '【소환】 덱에서 ★4 이하 청 유닛 1장을 골라 패에 넣는다.', { tg: { z: 'deck', f: c => c.k === 'u' && c.col === 'g' && c.star <= 4, m: '패에 넣을 청 유닛' }, on: (g, me, u, x) => search(g, me, x) });
+U('cub', '아기 산범', 'g', 4, 1600, 1200, 2, '짐승', '【턴 시작】 내 턴이 올 때마다 공격력이 300 오른다.', { v: 250, start: (g, me, u) => buff(g, u, 300, 0) });
+U('vine', '덩굴 구렁이', 'g', 4, 1600, 1500, 2, '짐승', '【소환】 상대 유닛 1장을 묶어 다음 턴에 공격하지 못하게 한다.', { tg: { z: 'foe', m: '묶을 상대 유닛' }, on: (g, me, u, x) => x && freeze(g, x) });
+U('pinwheel', '바람개비 술사', 'g', 4, 1500, 1200, 3, '술사', '【소환】 상대의 ★4 이하 유닛 1장을 패로 되돌린다.', { tg: { z: 'foe', f: c => c.star <= 4, m: '되돌릴 상대 유닛' }, on: (g, me, u, x) => x && bounce(g, x) });
+U('sansin', '호랑이 산신', 'g', 6, 2300, 2000, 3, '신수', '【지속】 내 다른 청 유닛의 공격력 +300.\n【턴 시작】 내 LP를 300 회복한다.', { v: 350, aura: (g, s, u) => u.own === s.own && u !== s && C[u.id].col === 'g' ? [300, 0] : null, start: (g, me) => heal(g, me, 300) });
+U('tree', '천년 당산나무', 'g', 7, 2300, 3000, 4, '정령', '【수호】 상대는 이 유닛을 먼저 공격해야 한다.\n【턴 시작】 새싹 정령(500/500)을 소환한다.', { v: 600, kw: ['수호'], start: (g, me) => special(g, me, 'sprout') });
+U('cyong', '청룡', 'g', 8, 3000, 2500, 5, '신수', '【소환】 동쪽 하늘의 폭풍이 상대 유닛을 모두 패로 날려 보낸다.', { on: (g, me) => foes(g, me).forEach(t => bounce(g, t)) });
+
+/* ----- 적 · 불 ----- */
+U('ember', '도깨비불', 'r', 1, 600, 200, 1, '정령', '【소환】 상대에게 400 피해를 준다.', { on: (g, me) => dmg(g, 1 - me, 400) });
+U('dfly', '고추잠자리 척후', 'r', 2, 900, 200, 1, '짐승', '【파괴】 상대에게 500 피해를 준다.', { v: 200, die: (g, me) => dmg(g, 1 - me, 500) });
+U('toad', '화로 두꺼비', 'r', 3, 1300, 1300, 1, '짐승', '【턴 시작】 상대에게 200 피해를 준다.', { v: 200, start: (g, me) => dmg(g, 1 - me, 200) });
+U('clown', '붉은 탈 광대', 'r', 4, 2000, 500, 1, '무사', '탈을 쓰면 웃음이, 벗으면 불길이 터져 나온다. 어느 쪽이 진짜 얼굴인지는 아무도 모른다.', { fl: 1 });
+U('archer', '불화살 사냥꾼', 'r', 3, 1500, 800, 2, '무사', '【소환】 수비력 1000 이하인 상대 유닛 1장을 파괴한다.', { tg: { z: 'foe', f: (c, u, g) => defOf(g, u) <= 1000, m: '파괴할 상대 유닛' }, on: (g, me, u, x) => x && destroy(g, x, 'fx', me) });
+U('foxling', '꼬마 불여우', 'r', 4, 1700, 900, 2, '요괴', '【격파】 전투로 유닛을 파괴하면 상대에게 500 피해를 준다.', { v: 150, kill: (g, me) => dmg(g, 1 - me, 500) });
+U('cracker', '폭죽 장수', 'r', 2, 800, 500, 2, '술사', '【발동】 이 유닛을 제물로 바치고 상대에게 900 피해를 준다.', { v: 150, act: (g, me, u) => { leave(g, u); toGrave(g, u); emit(g, 'tribute', { us: [u.uid] }); dmg(g, 1 - me, 900); } });
+U('bull', '화산 황소', 'r', 5, 2400, 1200, 2, '짐승', '【관통】 수비 표시 유닛을 공격해도 초과한 만큼 피해를 준다.', { kw: ['관통'] });
+U('smith', '대장장이 불막', 'r', 4, 1500, 1500, 3, '무사', '【발동】 내 유닛 1장의 공격력을 이번 턴 동안 600 올린다.', { v: 300, atg: { z: 'mine', m: '벼려 줄 내 유닛' }, act: (g, me, u, x) => x && buff(g, x, 600, 0, 1) });
+U('gumiho', '구미호', 'r', 6, 2300, 1700, 4, '요괴', '【소환】 상대의 ★4 이하 유닛 1장을 홀려 내 편으로 만든다.', { tg: { z: 'foe', f: c => c.star <= 4, m: '홀릴 상대 유닛' }, on: (g, me, u, x) => x && steal(g, me, x) });
+U('bulga', '불가사리', 'r', 7, 2600, 2200, 4, '요괴', '【소환】 상대의 마법·함정을 모두 먹어 치우고, 1장마다 공격력이 300 오른다.', { on: (g, me, u) => { const n = wipeBack(g, 1 - me); if (n) buff(g, u, 300 * n, 0); } });
+U('jujak', '주작', 'r', 8, 2900, 2200, 5, '신수', '【소환】 상대에게 1000 피해를 준다.\n【파괴】 다음 내 턴이 시작될 때 불꽃 속에서 되살아난다.', { v: 600, on: (g, me) => dmg(g, 1 - me, 1000), die: (g, me, u) => { if (!u.tk) g.p[u.org].later.push('jujak'); } });
+
+/* ----- 황 · 땅 ----- */
+U('pup', '흙강아지', 'y', 1, 500, 700, 1, '짐승', '【소환】 덱에서 다른 흙강아지 1장을 불러 함께 소환한다.', { on: (g, me) => { const d = g.p[me].deck, i = d.indexOf('pup'); if (i >= 0 && free(g, me) >= 0) { d.splice(i, 1); special(g, me, 'pup'); } } });
+U('jar', '항아리 단지귀', 'y', 2, 300, 1700, 1, '기물', '【파괴】 카드를 1장 뽑는다.', { v: 250, die: (g, me) => draw(g, me, 1) });
+U('straw', '짚신 병정', 'y', 3, 1500, 1200, 1, '기물', '닳아 버려진 짚신들이 모여 군대를 이뤘다. 발걸음만큼은 누구보다 가볍다.', { fl: 1 });
+U('mill', '맷돌 장사', 'y', 4, 1700, 1700, 1, '무사', '그가 맷돌을 돌리면 온 마을 땅이 울린다. 콩을 갈 때도, 적을 갈 때도.', { fl: 1 });
+U('mole', '땅굴 두더지', 'y', 2, 1000, 600, 2, '짐승', '【소환】 상대의 마법·함정 1장을 파괴한다.', { tg: { z: 'fback', m: '파괴할 마법·함정' }, on: (g, me, u, x) => x && breakBack(g, x) });
+U('dokk', '방망이 도깨비', 'y', 4, 1700, 1000, 2, '요괴', '【공격】 동전을 던져 앞면이면 이번 전투 동안 공격력 +1000.', { v: 200, pre: (g, u) => { if (g.sim) return 500; const h = Math.random() < .5; emit(g, 'coin', { uid: u.uid, h }); return h ? 1000 : 0; } });
+U('goldtoad', '금두꺼비', 'y', 3, 800, 1500, 3, '짐승', '【발동】 내 LP를 500 내고 카드를 1장 뽑는다.', { v: 500, acan: (g, me) => g.p[me].lp > 500, act: (g, me) => { dmg(g, me, 500, 1); draw(g, me, 1); } });
+U('hareu', '돌하르방', 'y', 5, 1200, 2800, 2, '기물', '【수호】 상대는 이 유닛을 먼저 공격해야 한다.', { kw: ['수호'] });
+U('wrestler', '씨름왕 덕배', 'y', 5, 2200, 1500, 2, '무사', '【불굴】 한 턴에 한 번 전투로 파괴되지 않는다.', { v: 250, kw: ['불굴'] });
+U('dokking', '도깨비 대왕', 'y', 6, 2400, 1800, 3, '요괴', '【소환】 내 묘지에서 ★4 이하 유닛 1장을 되살린다.', { tg: { z: 'grave', f: c => c.k === 'u' && c.star <= 4, m: '되살릴 유닛' }, on: (g, me, u, x) => x && revive(g, me, me, x) });
+U('dolmen', '고인돌 거인', 'y', 7, 2800, 2800, 3, '기물', '【결계】 상대 카드의 효과를 받지 않는다.', { v: 300, kw: ['결계'] });
+U('hwang', '황룡', 'y', 8, 3200, 3000, 5, '신수', '【소환】 카드를 2장 뽑고, 내 다른 유닛 전부의 공격력을 500 올린다.', { on: (g, me, u) => { draw(g, me, 2); mine(g, me).forEach(t => t !== u && buff(g, t, 500, 0)); } });
+
+/* ----- 백 · 쇠 ----- */
+U('crane', '종이학', 'w', 1, 400, 400, 1, '기물', '【소환】 내 유닛 1장의 공격력을 500 올린다.', { tg: { z: 'mine', self: 1, m: '힘을 줄 내 유닛' }, on: (g, me, u, x) => buff(g, x || u, 500, 0) });
+U('rabbit', '달토끼', 'w', 2, 600, 800, 2, '짐승', '【소환】 카드를 1장 뽑는다.', { on: (g, me) => draw(g, me, 1) });
+U('shield', '놋쇠 방패병', 'w', 3, 900, 1800, 1, '무사', '【지속】 내 다른 유닛의 수비력 +500.', { v: 100, aura: (g, s, u) => u.own === s.own && u !== s ? [0, 500] : null });
+U('monk', '종지기 스님', 'w', 3, 1100, 1500, 2, '술사', '【소환】 종을 울려 상대 유닛 1장의 효과를 지운다.', { tg: { z: 'foe', f: (c, u) => !u.neg && !c.fl, m: '효과를 지울 상대 유닛' }, on: (g, me, u, x) => x && silence(g, x) });
+U('hwarang', '화랑 선봉', 'w', 4, 1800, 1200, 1, '무사', '새벽마다 산에 올라 해가 뜨는 쪽으로 창을 겨눈다. 물러서는 법은 배우지 않았다.', { fl: 1 });
+U('knife', '은장도 낭자', 'w', 4, 1600, 1200, 2, '무사', '【지속】 ★5 이상 유닛과 전투할 때 공격력·수비력 +700.', { v: 150, vs: (g, u, t) => C[t.id].star >= 5 ? 700 : 0 });
+U('angel', '구름 선녀', 'w', 4, 1400, 1600, 2, '정령', '【턴 시작】 내 LP를 500 회복한다.', { v: 250, start: (g, me) => heal(g, me, 500) });
+U('dancer', '쌍검 무희', 'w', 4, 1300, 900, 3, '무사', '【이중】 한 턴에 두 번 공격할 수 있다.', { v: 350, kw: ['이중'] });
+U('cheonma', '천마', 'w', 5, 2200, 1400, 3, '신수', '【소환】 패에서 ★4 이하 유닛 1장을 함께 소환한다.', { tg: { z: 'hand', f: c => c.k === 'u' && c.star <= 4, m: '함께 소환할 유닛' }, on: (g, me, u, x) => { const h = g.p[me].hand, i = h.findIndex(c => c.id === x); if (i >= 0 && free(g, me) >= 0) { const c = h.splice(i, 1)[0]; special(g, me, c.id, { uid: c.uid }); } } });
+U('haetae', '해태', 'w', 6, 2300, 2300, 3, '신수', '【지속】 내 유닛은 상대 카드의 효과로 파괴되지 않는다.', { v: 350, ward: 1 });
+U('crow', '삼족오', 'w', 7, 2500, 1900, 4, '신수', '【직공】 상대 유닛을 넘어 직접 공격할 수 있다.\n【타격】 상대에게 전투 피해를 주면 카드를 1장 뽑는다.', { v: 500, kw: ['직공'], hit: (g, me) => draw(g, me, 1) });
+U('empress', '달빛 여제', 'w', 7, 2700, 2400, 4, '술사', '【소환】 내 묘지에서 마법 카드를 최대 2장까지 패로 되찾는다.', { on: (g, me) => { const p = g.p[me]; for (let n = 0; n < 2; n++) { let b = -1; p.grave.forEach((id, i) => { if (C[id].k === 's' && (b < 0 || C[id].rar > C[p.grave[b]].rar)) b = i; }); if (b < 0) break; const id = p.grave.splice(b, 1)[0]; p.hand.push({ uid: ++g.uid, id }); emit(g, 'draw', { p: me, n: 1, from: 'grave' }); } } });
+U('baekho', '백호', 'w', 8, 3100, 2000, 5, '신수', '【이중】 한 턴에 두 번 공격할 수 있다.\n【관통】 수비 표시 유닛을 공격해도 초과한 만큼 피해를 준다.', { v: 700, kw: ['이중', '관통'] });
+
+/* ----- 흑 · 물 ----- */
+U('egg', '달걀귀신', 'b', 1, 100, 100, 1, '요괴', '【맹독】 이 유닛과 전투한 유닛은 파괴된다.', { v: 500, kw: ['맹독'] });
+U('cat', '그림자 고양이', 'b', 2, 1000, 300, 2, '짐승', '【타격】 상대에게 전투 피해를 주면 상대 패를 무작위로 1장 버리게 한다.', { v: 150, hit: (g, me) => discard(g, 1 - me) });
+U('mulgwi', '물귀신', 'b', 3, 1200, 900, 1, '요괴', '【소환】 상대 유닛 1장의 공격력을 600 내린다.', { tg: { z: 'foe', m: '물속으로 끌어당길 유닛' }, on: (g, me, u, x) => x && buff(g, x, -600, 0) });
+U('bats', '흡혈 박쥐 떼', 'b', 3, 1200, 600, 1, '짐승', '【흡혈】 상대에게 준 전투 피해만큼 내 LP를 회복한다.', { v: 150, kw: ['흡혈'] });
+U('ink', '먹물 서생', 'b', 3, 1000, 1300, 2, '술사', '【소환】 덱에서 유닛 1장을 골라 묘지로 보낸다.', { tg: { z: 'deck', f: c => c.k === 'u', m: '묘지로 보낼 유닛' }, on: (g, me, u, x) => { const p = g.p[me], i = p.deck.indexOf(x); if (i >= 0) { p.deck.splice(i, 1); p.grave.push(x); emit(g, 'mill', { p: me, id: x }); } } });
+U('eoduk', '어둑시니', 'b', 4, 1400, 800, 2, '요괴', '【지속】 내 묘지에 있는 유닛 1장마다 공격력 +100.', { v: 150, dyn: (g, u) => 100 * g.p[u.own].grave.filter(i => C[i].k === 'u').length });
+U('ferry', '해골 뱃사공', 'b', 4, 1800, 900, 1, '요괴', '삯은 받지 않는다. 다만 돌아오는 배편은 없다고, 노를 저으며 덤덤히 일러 준다.', { fl: 1 });
+U('geuseun', '그슨새', 'b', 4, 2100, 400, 1, '요괴', '【턴 시작】 내 LP를 300 잃는다.', { v: -200, start: (g, me) => dmg(g, me, 300) });
+U('mermaid', '인어 무녀', 'b', 4, 1200, 1500, 2, '술사', '【소환】 내 묘지에서 ★3 이하 유닛 1장을 되살린다.', { tg: { z: 'grave', f: c => c.k === 'u' && c.star <= 3, m: '되살릴 유닛' }, on: (g, me, u, x) => x && revive(g, me, me, x) });
+U('reaper', '저승사자', 'b', 5, 2100, 1600, 3, '요괴', '【소환】 상대 유닛 1장을 파괴하고, 내 LP를 800 잃는다.', { tg: { z: 'foe', m: '데려갈 상대 유닛' }, on: (g, me, u, x) => { if (x) { destroy(g, x, 'fx', me); dmg(g, me, 800); } } });
+U('imugi', '이무기', 'b', 6, 2300, 1800, 3, '짐승', '【격파】 전투로 유닛을 파괴할 때마다 공격력이 500 오른다.', { v: 250, kill: (g, me, u) => buff(g, u, 500, 0) });
+U('yama', '저승 대왕', 'b', 7, 2800, 2300, 4, '술사', '【소환】 서로의 묘지에서 유닛 1장을 골라 내 필드에 되살린다.', { tg: { z: 'graves', f: c => c.k === 'u', m: '되살릴 유닛' }, on: (g, me, u, x) => { if (x) revive(g, me, g.p[me].grave.includes(x) ? me : 1 - me, x); } });
+U('hyunmu', '현무', 'b', 8, 2500, 3400, 5, '신수', '【수호】 상대는 이 유닛을 먼저 공격해야 한다.\n【소환】 상대 유닛 전부의 공격력·수비력을 800 내린다.', { v: 500, kw: ['수호'], on: (g, me) => foes(g, me).forEach(t => buff(g, t, -800, -800)) });
+
+U('sprout', '새싹 정령', 'g', 1, 500, 500, 1, '정령', '작은 잎 하나로 세상에 인사한다.', { token: 1, fl: 1 });
+U('frog', '둔갑 개구리', 'g', 1, 100, 100, 1, '짐승', '방금 전까지는 아주 무서웠다. 개굴.', { token: 1, fl: 1 });
+
+/* ----- 마법 ----- */
+S('herb', '보약 한 사발', '일반', 1, '내 LP를 1200 회복한다.', { do: (g, me) => heal(g, me, 1200) });
+S('bolt', '번개 부적', '일반', 1, '상대에게 700 피해를 준다.', { do: (g, me) => dmg(g, 1 - me, 700) });
+S('judge', '벼락 심판', '일반', 3, '상대 유닛 1장을 파괴한다.', { tg: { z: 'foe', m: '파괴할 상대 유닛' }, do: (g, me, x) => destroy(g, x, 'fx', me) });
+S('skyfall', '하늘 무너짐', '일반', 4, '필드의 모든 유닛을 파괴한다.', { can: (g, me) => foes(g, me).length > 0, do: (g, me) => [...foes(g, me), ...mine(g, me)].forEach(u => destroy(g, u, 'fx', me)) });
+S('pouch', '복주머니', '일반', 2, '카드를 2장 뽑는다.', { do: (g, me) => draw(g, me, 2) });
+S('gamtu', '도깨비 감투', '일반', 1, '내 유닛 1장이 모습을 감춘다. 이번 턴에 직접 공격할 수 있다.', { tg: { z: 'mine', m: '모습을 감출 내 유닛' }, do: (g, me, x) => { x.dir = 1; emit(g, 'mark', { uid: x.uid, s: '직접 공격 가능' }); } });
+S('club', '요술 방망이', '일반', 2, '셋 중 하나가 무작위로 나온다. 카드 2장 뽑기, 상대에게 1000 피해, 내 LP 1500 회복.', { do: (g, me) => { const r = g.sim ? 0 : Math.random() * 3 | 0; emit(g, 'say', { s: ['금 나와라 뚝딱!', '불 나와라 뚝딱!', '밥 나와라 뚝딱!'][r] }); r === 0 ? draw(g, me, 2) : r === 1 ? dmg(g, 1 - me, 1000) : heal(g, me, 1500); } });
+S('whet', '숫돌 갈기', '장비', 1, '내 유닛 1장의 공격력을 600 올린다.', { tg: { z: 'mine', m: '강화할 내 유닛' }, do: (g, me, x) => buff(g, x, 600, 0) });
+S('yeoui', '여의주', '장비', 3, '내 유닛 1장의 공격력·수비력을 1000 올린다.', { tg: { z: 'mine', m: '여의주를 물려 줄 유닛' }, do: (g, me, x) => buff(g, x, 1000, 1000) });
+S('fan', '태풍 부채', '일반', 1, '상대의 마법·함정 1장을 파괴한다.', { tg: { z: 'fback', m: '날려 버릴 마법·함정' }, do: (g, me, x) => breakBack(g, x) });
+S('palm', '파초선', '일반', 2, '상대 유닛 1장을 패로 되돌린다.', { tg: { z: 'foe', m: '되돌릴 상대 유닛' }, do: (g, me, x) => bounce(g, x) });
+S('flood', '대홍수', '일반', 3, '상대의 마법·함정을 모두 파괴한다.', { can: (g, me) => g.p[1 - me].back.some(b => b), do: (g, me) => wipeBack(g, 1 - me) });
+S('soul', '혼불 부름', '일반', 3, '내 묘지에서 유닛 1장을 되살린다.', { tg: { z: 'grave', f: c => c.k === 'u', slot: 1, m: '되살릴 유닛' }, do: (g, me, x) => revive(g, me, me, x) });
+S('debt', '저승 빚 문서', '일반', 3, '내 LP를 1000 잃고 카드를 3장 뽑는다.', { can: (g, me) => g.p[me].lp > 1000, do: (g, me) => { dmg(g, me, 1000, 1); draw(g, me, 3); } });
+S('bell', '소환 방울', '일반', 1, '덱에서 ★4 이하 유닛 1장을 골라 패에 넣는다.', { tg: { z: 'deck', f: c => c.k === 'u' && c.star <= 4, m: '패에 넣을 유닛' }, do: (g, me, x) => search(g, me, x) });
+S('drum', '호출 북소리', '일반', 2, '이번 턴에 한 번 더 소환할 수 있다. 카드를 1장 뽑는다.', { do: (g, me) => { g.p[me].sum++; emit(g, 'say', { s: '소환 횟수 +1' }); draw(g, me, 1); } });
+S('incense', '홀림 향로', '일반', 4, '상대 유닛 1장을 홀려 내 편으로 만든다.', { tg: { z: 'foe', slot: 1, m: '홀릴 상대 유닛' }, do: (g, me, x) => steal(g, me, x) });
+S('snow', '겨울 폭설', '일반', 2, '상대 유닛은 모두 다음 턴에 공격할 수 없다.', { can: (g, me) => foes(g, me).length > 0, do: (g, me) => foes(g, me).forEach(u => freeze(g, u)) });
+S('wardrum', '전쟁 북', '일반', 2, '이번 턴 동안 내 유닛 전부의 공격력 +500.', { can: (g, me) => mine(g, me).length > 0, do: (g, me) => mine(g, me).forEach(u => buff(g, u, 500, 0, 1)) });
+S('twin', '쌍둥이 그림자', '일반', 3, '내 유닛 1장을 골라 능력치가 같은 그림자를 소환한다. 그림자에게는 효과가 없다.', { tg: { z: 'mine', slot: 1, m: '그림자를 만들 유닛' }, do: (g, me, x) => special(g, me, x.id, { tk: 1, neg: 1, ab: x.ab, db: x.db }) });
+S('morph', '둔갑술', '일반', 3, '상대 유닛 1장을 개구리(100/100)로 바꾼다.', { tg: { z: 'foe', f: c => c.id !== 'frog', m: '개구리로 만들 유닛' }, do: (g, me, x) => { toGrave(g, x); Object.assign(x, { id: 'frog', tk: 1, ab: 0, db: 0, ta: 0, td: 0, neg: 0 }); emit(g, 'morph', { uid: x.uid }); } });
+S('stone', '돌팔매', '일반', 1, '수비력 1200 이하인 상대 유닛 1장을 파괴한다.', { tg: { z: 'foe', f: (c, u, g) => defOf(g, u) <= 1200, m: '파괴할 상대 유닛' }, do: (g, me, x) => destroy(g, x, 'fx', me) });
+S('scale', '업보의 저울', '일반', 1, '내 LP가 상대보다 낮으면 2000, 아니면 500 회복한다.', { do: (g, me) => heal(g, me, g.p[me].lp < g.p[1 - me].lp ? 2000 : 500) });
+S('brazier', '꺼지지 않는 화로', '지속', 2, '【턴 시작】 내 턴마다 상대에게 300 피해를 준다.', { v: 600, start: (g, me) => dmg(g, 1 - me, 300) });
+S('well', '달맞이 우물', '지속', 1, '【턴 시작】 내 턴마다 LP를 400 회복한다.', { v: 500, start: (g, me) => heal(g, me, 400) });
+S('flag', '오방 깃발', '지속', 2, '【지속】 내 유닛 전부의 공격력 +300.', { v: 300, aura: (g, s, u) => u.own === s.own ? [300, 0] : null });
+S('fog', '안개 낀 산길', '지속', 2, '【지속】 상대 유닛 전부의 공격력 −300.', { v: 300, aura: (g, s, u) => u.own !== s.own ? [-300, 0] : null });
+S('shrine', '서낭당', '지속', 4, '【턴 시작】 내 턴마다 카드를 1장 더 뽑는다.', { v: 900, start: (g, me) => draw(g, me, 1) });
+
+/* ----- 함정: trap(g, 함정 주인, ctx) ----- */
+S('phantom', '헛것', '함정', 1, '【상대가 공격할 때】 그 공격을 무효로 한다.', { on2: 'atk', trap: (g, me, x) => { x.stop = 1; } });
+S('hidden', '숨은 힘', '함정', 1, '【내 유닛이 공격받을 때】 그 유닛의 공격력·수비력을 이번 전투 동안 1000 올린다.', { on2: 'atk', cond: (g, me, a) => a.x !== 'face', trap: (g, me, x) => { x.guard = 1000; } });
+S('rope', '금줄', '함정', 1, '【상대가 소환할 때】 그 유닛은 이번 턴에 공격할 수 없고 효과도 사라진다.', { on2: 'sum', trap: (g, me, x) => { if (!ward(g, x.u, me)) { silence(g, x.u); freeze(g, x.u); } } });
+S('spear', '반격의 창', '함정', 2, '【상대가 공격할 때】 공격을 무효로 하고, 그 유닛 공격력의 절반만큼 피해를 준다.', { on2: 'atk', trap: (g, me, x) => { x.stop = 1; dmg(g, 1 - me, Math.round(atkOf(g, x.u) / 200) * 100); } });
+S('pit', '함정 구덩이', '함정', 2, '【상대가 소환할 때】 그 유닛의 공격력이 1000 이상이면 파괴한다.', { on2: 'sum', cond: (g, me, a, c) => c.atk >= 1000, trap: (g, me, x) => destroy(g, x.u, 'fx', me) });
+S('salt', '굵은 소금', '함정', 2, '【상대가 소환할 때】 그 유닛을 패로 되돌린다.', { on2: 'sum', trap: (g, me, x) => { if (!ward(g, x.u, me)) bounce(g, x.u); } });
+S('thorn', '가시 울타리', '함정', 3, '【상대가 공격할 때】 공격한 유닛을 파괴한다.', { on2: 'atk', trap: (g, me, x) => { destroy(g, x.u, 'fx', me); } });
+S('burn', '부적 태우기', '함정', 3, '【상대가 마법을 쓸 때】 그 마법을 무효로 한다.', { on2: 'sp', trap: (g, me, x) => { x.stop = 1; } });
+S('mirror', '되돌이 거울', '함정', 4, '【상대가 공격할 때】 상대의 공격 표시 유닛을 모두 파괴한다.', { on2: 'atk', trap: (g, me, x) => { foes(g, me).filter(u => u.pos === 'atk').forEach(u => destroy(g, u, 'fx', me)); } });
+S('magpie', '도둑 까치', '함정', 4, '【상대가 마법을 쓸 때】 그 마법을 무효로 하고 내 패로 훔쳐 온다.', { on2: 'sp', trap: (g, me, x) => { x.stop = 1; x.steal = me; } });
+
+/* ===== 추천 덱과 상대 ===== */
+const L = s => s.split(' ').flatMap(t => { const [id, n] = t.split(':'); return Array(+n || 1).fill(id); });
+const DECKS = [
+  { id: 'g', name: '동쪽 대숲', col: 'g', tx: '키우고 되돌리며 천천히 이긴다', face: 'cyong', list: L('seed sparrow:2 flower:2 jang bamboo:3 pinwheel:2 duck:2 cub:2 vine:2 sansin:2 tree cyong pouch palm:2 whet phantom salt judge soul flag') },
+  { id: 'r', name: '남쪽 불길', col: 'r', tx: '쉬지 않고 때려서 태운다', face: 'jujak', list: L('ember dfly:2 toad:2 clown:3 archer:3 foxling:3 cracker bull:2 smith gumiho bulga jujak bolt wardrum brazier pouch judge spear thorn stone soul') },
+  { id: 'y', name: '가운데 땅', col: 'y', tx: '단단히 버티다 큰 유닛으로 누른다', face: 'hwang', list: L('pup:3 jar:2 straw:3 mill:3 mole:2 dokk:2 goldtoad hareu wrestler dokking dolmen hwang club:2 drum pouch flag pit hidden judge soul') },
+  { id: 'w', name: '서쪽 달빛', col: 'w', tx: '서로 지키고 강화하며 맞선다', face: 'baekho', list: L('crane:2 rabbit:2 shield:2 knife:2 hwarang:3 monk angel:2 dancer cheonma haetae crow empress baekho flag whet yeoui pouch incense judge phantom thorn burn bell') },
+  { id: 'b', name: '북쪽 물결', col: 'b', tx: '묘지를 채우고 거기서 되살린다', face: 'hyunmu', list: L('egg:2 cat:2 mulgwi:2 eoduk:2 ink:2 ferry:3 geuseun mermaid:2 bats reaper imugi yama hyunmu soul debt stone fog rope morph pouch herb phantom') }
+];
+const BOSSDECK = L('cyong jujak hwang baekho hyunmu gumiho crow yama reaper cheonma hwarang:2 clown:2 mill:2 ferry pup:2 rabbit:2 judge palm pouch soul mirror burn drum pit debt');
+const FOES = [
+  { id: 'f1', name: '뚝딱이', role: '장터 꼬마 도깨비', face: 'dokk', lv: 1, deck: 'y', hi: '나랑 한판 붙자! 방망이 걸고!', win: '헤헤, 내가 이겼다. 엿 사 줘!', lose: '으앙, 방망이만은 안 돼!' },
+  { id: 'f2', name: '청죽', role: '대숲을 지키는 검객', face: 'bamboo', lv: 2, deck: 'g', hi: '대숲은 함부로 지나가는 곳이 아니다.', win: '바람을 더 읽고 오게.', lose: '훌륭한 한 수였네. 지나가게.' },
+  { id: 'f3', name: '홍련', role: '고개 너머 구미호', face: 'gumiho', lv: 2, deck: 'r', hi: '어머, 길 잃은 손님이네?', win: '간은 다음에 받을게.', lose: '흥, 오늘은 봐준 거야.' },
+  { id: 'f4', name: '묵', role: '명부를 든 저승차사', face: 'reaper', lv: 3, deck: 'b', hi: '명부에 네 이름이 있더군.', win: '정해진 일이었다.', lose: '이름을 지워 두지.' },
+  { id: 'f5', name: '백야', role: '달궁의 여제', face: 'empress', lv: 3, deck: 'w', hi: '달이 지기 전에 끝내 드리죠.', win: '달빛은 공평하답니다.', lose: '보름달도 기우는 법이지요.' },
+  { id: 'f6', name: '오방대제', role: '다섯 신수의 주인', face: 'yama', lv: 4, deck: 'boss', hi: '다섯 하늘을 모두 넘어 보아라.', win: '아직 하늘은 높다.', lose: '…네가 여섯 번째 하늘이로구나.' }
+];
+
+/* ===== 규칙 엔진 ===== */
+const newP = deck => ({ lp: LP0, deck, hand: [], field: Array(ZN).fill(null), back: Array(BN).fill(null), grave: [], sum: 2, later: [] });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
+function cl(g) {
+  return { ...g, ev: null, p: g.p.map(p => ({ ...p, deck: p.deck.slice(), hand: p.hand.slice(), grave: p.grave.slice(), later: p.later.slice(), field: p.field.map(u => u && { ...u }), back: p.back.map(b => b && { ...b }) })) };
+}
+function emit(g, t, d) { if (g.ev) { const s = cl(g); g.ev.push({ t, ...d, s }); } }
+function newGame(a, b, first) {
+  const g = { uid: 0, turn: 0, cur: 1 - first, over: null, ev: [], sim: false, p: [newP(shuffle(a.slice())), newP(shuffle(b.slice()))] };
+  for (const i of [0, 1]) { // 시작 패: 낮은 별 유닛이 최소 한 장은 오도록
+    const d = g.p[i].deck, k = d.findIndex(x => C[x].k === 'u' && C[x].star <= 4);
+    if (k >= 0 && k < d.length - 5 && !d.slice(-5).some(x => C[x].k === 'u' && C[x].star <= 4)) [d[k], d[d.length - 1]] = [d[d.length - 1], d[k]];
+    draw(g, i, 5);
+  }
+  startTurn(g); return g;
+}
+const mine = (g, me) => g.p[me].field.filter(Boolean);
+const foes = (g, me) => g.p[1 - me].field.filter(Boolean);
+const findU = (g, uid) => { for (const p of g.p) for (const u of p.field) if (u && u.uid === uid) return u; return null; };
+const findB = (g, uid) => { for (const p of g.p) for (const u of p.back) if (u && u.uid === uid) return u; return null; };
+const has = (u, k) => !u.neg && !!C[u.id].kw && C[u.id].kw.includes(k);
+const free = (g, me) => [1, 2, 0, 3].find(i => !g.p[me].field[i]) ?? -1;
+function stat(g, u, i, notemp) {
+  const c = C[u.id]; let v = (i ? c.def + u.db + (notemp ? 0 : u.td) : c.atk + u.ab + (notemp ? 0 : u.ta));
+  if (!i && c.dyn && !u.neg) v += c.dyn(g, u);
+  for (const p of g.p) {
+    for (const s of p.field) if (s && !s.neg && C[s.id].aura) { const a = C[s.id].aura(g, s, u); if (a) v += a[i]; }
+    for (const s of p.back) if (s && !s.set && C[s.id].aura) { const a = C[s.id].aura(g, s, u); if (a) v += a[i]; }
+  }
+  return Math.max(0, v);
+}
+const atkOf = (g, u, nt) => stat(g, u, 0, nt), defOf = (g, u, nt) => stat(g, u, 1, nt);
+const ward = (g, u, by) => { if (by !== u.own && has(u, '결계')) { emit(g, 'mark', { uid: u.uid, s: '결계' }); return true; } return false; };
+function dmg(g, p, n, cost) { if (g.over !== null || n <= 0) return; g.p[p].lp = Math.max(0, g.p[p].lp - n); emit(g, 'dmg', { p, n, cost }); if (!g.p[p].lp) { g.over = 1 - p; emit(g, 'over', { w: 1 - p }); } }
+function heal(g, p, n) { if (g.over !== null) return; g.p[p].lp += n; emit(g, 'heal', { p, n }); }
+function draw(g, p, n) {
+  for (let i = 0; i < n && g.over === null; i++) {
+    const P = g.p[p];
+    if (!P.deck.length) { emit(g, 'say', { s: '덱이 비었다' }); dmg(g, p, 500); continue; }
+    const id = P.deck.pop(); P.hand.push({ uid: ++g.uid, id: g.sim ? '?' : id }); emit(g, 'draw', { p, n: 1 });
+  }
+}
+function search(g, me, x) { const p = g.p[me], i = p.deck.indexOf(x); if (i < 0) return; p.deck.splice(i, 1); if (!g.sim) shuffle(p.deck); p.hand.push({ uid: ++g.uid, id: x }); emit(g, 'draw', { p: me, n: 1, show: x }); }
+function discard(g, p) { const h = g.p[p].hand; if (!h.length) return; const c = h.splice(g.sim ? 0 : Math.random() * h.length | 0, 1)[0]; if (c.id !== '?') g.p[p].grave.push(c.id); emit(g, 'discard', { p, id: c.id }); }
+function buff(g, u, a, d, temp) { if (temp) { u.ta += a; u.td += d; } else { u.ab += a; u.db += d; } emit(g, 'buff', { uid: u.uid, a, d }); }
+function freeze(g, u) { u.fz = Math.max(u.fz, 1); emit(g, 'freeze', { uid: u.uid }); }
+function silence(g, u) { u.neg = 1; emit(g, 'mark', { uid: u.uid, s: '효과 무효' }); }
+function mkUnit(g, me, id, o = {}) { return { uid: o.uid || ++g.uid, id, own: me, org: o.org ?? me, pos: o.pos || 'atk', ab: o.ab || 0, db: o.db || 0, ta: 0, td: 0, n: 0, mv: 1, sm: g.turn, fz: 0, used: 0, sh: 0, dir: 0, neg: o.neg || 0, tk: o.tk || C[id].token || 0 }; }
+function special(g, me, id, o = {}) {
+  const i = free(g, me); if (i < 0 || g.over !== null) return null;
+  const u = mkUnit(g, me, id, o); if (!o.pos && C[id].def > C[id].atk && C[id].atk < 1000) u.pos = 'def';
+  g.p[me].field[i] = u; emit(g, 'summon', { uid: u.uid, p: me, sp: 1 }); return u;
+}
+function revive(g, me, from, x) { const gr = g.p[from].grave, i = gr.lastIndexOf(x); if (i < 0 || free(g, me) < 0) return; gr.splice(i, 1); special(g, me, x, { org: from }); }
+function leave(g, u) { const f = g.p[u.own].field, i = f.findIndex(x => x && x.uid === u.uid); if (i >= 0) f[i] = null; return i >= 0; }
+function toGrave(g, u) { if (!u.tk) g.p[u.org].grave.push(u.id); }
+function destroy(g, u, why, by) {
+  if (g.over !== null || !findU(g, u.uid)) return false;
+  if (why === 'fx' && by !== u.own) {
+    if (ward(g, u, by)) return false;
+    if (g.p[u.own].field.some(s => s && !s.neg && C[s.id].ward)) { emit(g, 'mark', { uid: u.uid, s: '해태의 보호' }); return false; }
+  }
+  if (why === 'battle' && has(u, '불굴') && !u.sh) { u.sh = 1; emit(g, 'mark', { uid: u.uid, s: '불굴' }); return false; }
+  leave(g, u); toGrave(g, u); emit(g, 'destroy', { uid: u.uid, id: u.id });
+  if (!u.neg && C[u.id].die) { emit(g, 'trig', { id: u.id, p: u.own }); C[u.id].die(g, u.own, u); }
+  return true;
+}
+function bounce(g, u) {
+  if (!leave(g, u)) return; const p = g.p[u.org];
+  if (!u.tk) p.hand.push({ uid: ++g.uid, id: u.id }); emit(g, 'bounce', { uid: u.uid });
+}
+function steal(g, me, u) { const i = free(g, me); if (i < 0) return; leave(g, u); u.own = me; u.n = 0; u.fz = 0; u.sm = g.turn; g.p[me].field[i] = u; emit(g, 'steal', { uid: u.uid, p: me }); }
+function breakBack(g, b) { for (const p of g.p) { const i = p.back.findIndex(x => x && x.uid === b.uid); if (i >= 0) { p.back[i] = null; p.grave.push(b.id); emit(g, 'destroy', { uid: b.uid, id: b.id }); } } }
+function wipeBack(g, p) { const l = g.p[p].back.filter(Boolean); l.forEach(b => breakBack(g, b)); return l.length; }
+
+function startTurn(g) {
+  g.cur = 1 - g.cur; g.turn++; const me = g.cur, P = g.p[me]; P.sum = 2;
+  for (const u of mine(g, me)) { u.n = 0; u.mv = 0; u.used = 0; }
+  for (const p of g.p) for (const u of p.field) if (u) u.sh = 0;
+  emit(g, 'turn', { p: me });
+  P.later.splice(0).forEach(id => { if (P.grave.includes(id)) { emit(g, 'trig', { id, p: me }); revive(g, me, me, id); } });
+  draw(g, me, g.turn === 1 ? 1 : 2);
+  for (const u of mine(g, me)) if (!u.neg && C[u.id].start && g.over === null && findU(g, u.uid)) { emit(g, 'trig', { id: u.id, uid: u.uid, p: me }); C[u.id].start(g, me, u); }
+  for (const b of P.back) if (b && !b.set && C[b.id].start && g.over === null) { emit(g, 'trig', { id: b.id, uid: b.uid, p: me }); C[b.id].start(g, me, b); }
+}
+/* 대상 후보: 필드 유닛·뒷줄은 uid(숫자), 덱·묘지·패는 카드 id(문자열) */
+function targets(g, me, tg, by) {
+  if (!tg) return null; const f = tg.f || (() => true), P = g.p[me], Q = g.p[1 - me], uq = a => [...new Set(a)];
+  if (tg.slot && free(g, me) < 0) return [];
+  switch (tg.z) {
+    case 'foe': return foes(g, me).filter(u => !has(u, '결계') && f(C[u.id], u, g)).map(u => u.uid);
+    case 'mine': return mine(g, me).filter(u => f(C[u.id], u, g)).map(u => u.uid);
+    case 'fback': return Q.back.filter(Boolean).map(b => b.uid);
+    case 'deck': return uq(P.deck).filter(i => f(C[i]));
+    case 'grave': return uq(P.grave).filter(i => f(C[i]));
+    case 'graves': return uq([...P.grave, ...Q.grave]).filter(i => f(C[i]));
+    case 'hand': return uq(P.hand.filter(h => h.id !== '?' && h !== by).map(h => h.id)).filter(i => f(C[i]));
+  }
+}
+const tval = (g, x) => typeof x === 'string' ? (C[x].k === 'u' ? C[x].atk + C[x].star * 50 + (C[x].v || 0) : C[x].rar * 300) : (u => u ? atkOf(g, u) + defOf(g, u) * .3 + (u.neg ? 0 : C[u.id].v || 0) : 0)(findU(g, x));
+const autoPick = (g, l) => l && l.length ? l.reduce((a, b) => tval(g, b) > tval(g, a) ? b : a) : undefined;
+const res = (g, x) => typeof x === 'number' ? findU(g, x) || findB(g, x) : x;
+const need = c => c.star >= 7 ? 2 : c.star >= 5 ? 1 : 0;
+const isU = h => C[h.id] && C[h.id].k === 'u';
+function canSummon(g, h) { const P = g.p[g.cur], n = need(C[h.id]), m = P.field.filter(Boolean).length; return P.sum > 0 && m >= n && (n > 0 || m < ZN); }
+function canPlay(g, h) {
+  const c = C[h.id], me = g.cur; if (!c) return false;
+  if (c.k === 'u') return canSummon(g, h);
+  const slot = g.p[me].back.some(b => !b);
+  if (c.k === 't') return slot;
+  if (c.kind === '지속' && !slot) return false;
+  if (c.can && !c.can(g, me)) return false;
+  return !c.tg || targets(g, me, c.tg, h).length > 0;
+}
+/* 소환 효과의 대상은 제물을 치른 뒤의 필드를 기준으로 고른다 */
+function summonTargets(g, h, tr = []) {
+  const c = C[h.id]; if (!c.tg) return null; const s = cl(g), me = g.cur; s.sim = true;
+  tr.forEach(id => { const u = findU(s, id); leave(s, u); toGrave(s, u); });
+  const l = targets(s, me, c.tg, h) || []; if (c.tg.self) l.push(0); // 0 = 자기 자신
+  if (['grave', 'graves', 'hand'].includes(c.tg.z) && s.p[me].field.filter(Boolean).length + 1 >= ZN) return [];
+  return l;
+}
+function atkTargets(g, u) {
+  if (g.turn < 2 || u.own !== g.cur || u.pos !== 'atk' || u.fz || u.n >= (has(u, '이중') ? 2 : 1)) return [];
+  const f = foes(g, u.own), fly = has(u, '직공') || u.dir;
+  const gd = f.filter(x => has(x, '수호')), l = (gd.length ? gd : f).map(x => x.uid);
+  if (fly || (!f.length && u.sm !== g.turn)) l.push('face'); return l; // 막 소환한 유닛은 플레이어를 바로 때릴 수 없다
+}
+const canPos = (g, u) => u.own === g.cur && !u.mv && !u.n;
+const canAct = (g, u) => { const c = C[u.id]; return u.own === g.cur && !u.neg && !!c.act && !u.used && (!c.acan || c.acan(g, u.own)) && (!c.atg || targets(g, u.own, c.atg).length > 0); };
+/* 전투 수치 계산 (미리보기와 실제 전투가 같은 식을 쓴다) */
+function versus(g, u, t, exA = 0, exD = 0) {
+  const cu = C[u.id], ct = C[t.id];
+  let a = atkOf(g, u) + exA + (BEAT[cu.col] === ct.col ? ADV : 0) + (cu.vs && !u.neg ? cu.vs(g, u, t) : 0);
+  let d = (t.pos === 'atk' ? atkOf(g, t) : defOf(g, t)) + exD + (BEAT[ct.col] === cu.col ? ADV : 0) + (ct.vs && !t.neg ? ct.vs(g, t, u) : 0);
+  return [a, d];
+}
+/* 상대 행동에 반응할 수 있는 함정 */
+function trapOptions(g, a) {
+  if (!['atk', 'sum', 'sp'].includes(a.t)) return []; const me = 1 - g.cur;
+  const h = a.h && g.p[g.cur].hand.find(c => c.uid === a.h), c = h && C[h.id];
+  return g.p[me].back.filter(b => b && b.set && C[b.id].on2 === a.t && (!C[b.id].cond || C[b.id].cond(g, me, a, c)));
+}
+function respond(g, a, ctx) {
+  if (!a.resp) return ctx; const me = 1 - g.cur, bk = g.p[me].back, i = bk.findIndex(b => b && b.uid === a.resp); if (i < 0) return ctx;
+  const b = bk[i]; bk[i] = null; g.p[me].grave.push(b.id); emit(g, 'trap', { p: me, id: b.id, uid: b.uid }); C[b.id].trap(g, me, ctx); return ctx;
+}
+function apply(g, a) {
+  if (g.over !== null) return; const me = g.cur, P = g.p[me];
+  if (a.t === 'sum') {
+    const i = P.hand.findIndex(h => h.uid === a.h); if (i < 0 || !canSummon(g, P.hand[i])) return;
+    const h = P.hand.splice(i, 1)[0], c = C[h.id], tr = (a.tr || []).slice(0, need(c)); if (tr.length < need(c)) { P.hand.splice(i, 0, h); return; }
+    tr.forEach(id => { const u = findU(g, id); leave(g, u); toGrave(g, u); }); if (tr.length) emit(g, 'tribute', { us: tr });
+    P.sum--; const u = mkUnit(g, me, h.id, { uid: h.uid, pos: a.pos }); P.field[free(g, me)] = u; emit(g, 'summon', { uid: u.uid, p: me });
+    respond(g, a, { u });
+    if (findU(g, u.uid) && !u.neg && c.on && g.over === null) {
+      let x = a.x; if (c.tg) { const l = targets(g, me, c.tg) || []; if (x === undefined || (x !== 0 && !l.includes(x))) x = c.tg.self && x === undefined ? 0 : autoPick(g, l); }
+      const nx = c.tg && x === undefined; if (!nx) { emit(g, 'trig', { id: u.id, uid: u.uid, p: me }); c.on(g, me, u, x === 0 ? u : res(g, x)); }
+    }
+  } else if (a.t === 'sp') {
+    const i = P.hand.findIndex(h => h.uid === a.h); if (i < 0 || !canPlay(g, P.hand[i])) return;
+    const h = P.hand.splice(i, 1)[0], c = C[h.id]; emit(g, 'spell', { p: me, id: h.id, uid: h.uid, x: a.x });
+    const ctx = respond(g, a, { id: h.id });
+    if (ctx.stop) { if (ctx.steal !== undefined) { g.p[ctx.steal].hand.push({ uid: ++g.uid, id: h.id }); emit(g, 'draw', { p: ctx.steal, n: 1 }); } else P.grave.push(h.id); emit(g, 'say', { s: '마법 무효' }); return; }
+    if (c.kind === '지속') { P.back[P.back.findIndex(b => !b)] = { uid: h.uid, id: h.id, own: me, set: false }; emit(g, 'place', { uid: h.uid, p: me }); return; }
+    let x = a.x; if (c.tg) { const l = targets(g, me, c.tg, h); if (!l.includes(x)) x = autoPick(g, l); }
+    P.grave.push(h.id); if (!c.tg || x !== undefined) c.do(g, me, res(g, x));
+  } else if (a.t === 'set') {
+    const i = P.hand.findIndex(h => h.uid === a.h), j = P.back.findIndex(b => !b); if (i < 0 || j < 0) return;
+    const h = P.hand.splice(i, 1)[0]; P.back[j] = { uid: h.uid, id: h.id, own: me, set: true }; emit(g, 'place', { uid: h.uid, p: me, set: 1 });
+  } else if (a.t === 'pos') {
+    const u = findU(g, a.u); if (!u || !canPos(g, u)) return; u.mv = 1; u.pos = u.pos === 'atk' ? 'def' : 'atk'; emit(g, 'pos', { uid: u.uid });
+  } else if (a.t === 'act') {
+    const u = findU(g, a.u); if (!u || !canAct(g, u)) return; const c = C[u.id]; u.used = 1; emit(g, 'trig', { id: u.id, uid: u.uid, p: me });
+    let x = a.x; if (c.atg) { const l = targets(g, me, c.atg); if (!l.includes(x)) x = autoPick(g, l); } c.act(g, me, u, res(g, x));
+  } else if (a.t === 'atk') battle(g, a);
+  else if (a.t === 'end') {
+    const drop = (a.drop || []).slice();
+    while (P.hand.length > HANDMAX) { let i = P.hand.findIndex(h => h.uid === drop[0]); drop.shift(); if (i < 0) i = P.hand.reduce((b, h, k) => hval(g, me, h) < hval(g, me, P.hand[b]) ? k : b, 0); const c = P.hand.splice(i, 1)[0]; if (c.id !== '?') P.grave.push(c.id); emit(g, 'discard', { p: me, id: c.id }); }
+    for (const p of g.p) for (const u of p.field) if (u) { u.ta = u.td = 0; u.dir = 0; if (u.own === me && u.fz) u.fz--; }
+    startTurn(g);
+  }
+}
+function battle(g, a) {
+  const me = g.cur, u = findU(g, a.u); if (!u || !atkTargets(g, u).includes(a.x)) return; u.n++;
+  emit(g, 'atk', { uid: u.uid, x: a.x });
+  const ctx = respond(g, a, { u }); if (ctx.stop) { emit(g, 'say', { s: '공격 무효' }); return; } if (g.over !== null || !findU(g, u.uid)) return;
+  const c = C[u.id], ex = c.pre && !u.neg ? c.pre(g, u) : 0;
+  const hurt = n => { const l = g.p[1 - me].lp; dmg(g, 1 - me, n); const d = Math.min(n, l); if (d > 0 && g.over === null) { if (has(u, '흡혈')) heal(g, me, d); if (c.hit && !u.neg) { emit(g, 'trig', { id: u.id, uid: u.uid, p: me }); c.hit(g, me, u); } } };
+  if (a.x === 'face') { const A = atkOf(g, u) + ex; emit(g, 'clash', { uid: u.uid, x: 'face', A }); hurt(A); return; }
+  const t = findU(g, a.x); if (!t) return; const [A, D] = versus(g, u, t, ex, ctx.guard || 0);
+  const adv = BEAT[c.col] === C[t.id].col ? 1 : BEAT[C[t.id].col] === c.col ? -1 : 0;
+  emit(g, 'clash', { uid: u.uid, x: t.uid, A, D, adv });
+  let ku = false, kt = false;
+  if (t.pos === 'atk') { if (A > D) { hurt(A - D); kt = true; } else if (A < D) { dmg(g, me, D - A); ku = true; } else if (A > 0) ku = kt = true; }
+  else if (A > D) { if (has(u, '관통')) hurt(A - D); kt = true; } else if (A < D) dmg(g, me, D - A);
+  if (has(t, '맹독')) ku = true; if (has(u, '맹독')) kt = true; if (g.over !== null) return;
+  const dt = kt && destroy(g, t, 'battle', me), du = ku && destroy(g, u, 'battle', 1 - me);
+  if (dt && !du && c.kill && !u.neg && findU(g, u.uid)) { emit(g, 'trig', { id: u.id, uid: u.uid, p: me }); c.kill(g, me, u); }
+  const ct = C[t.id]; if (du && !dt && ct.kill && !t.neg && findU(g, t.uid)) { emit(g, 'trig', { id: t.id, uid: t.uid, p: 1 - me }); ct.kill(g, 1 - me, t); }
+}
+
+/* ===== AI ===== */
+function hval(g, me, h) { if (h.id === '?') return 420; const c = C[h.id]; let v = 260 + c.rar * 70; if (c.k === 'u' && need(c)) v += mine(g, me).length >= need(c) ? 60 : -40 * need(c); return v; }
+function uval(g, u) { const c = C[u.id]; return atkOf(g, u, 1) + defOf(g, u, 1) * .35 + (u.neg ? 0 : c.v || 0) + 250; }
+function threat(g, me) { // 상대가 지금 필드로 되받아칠 때의 손해
+  const as = foes(g, me).filter(u => u.fz < 1).map(u => ({ u, a: atkOf(g, u, 1) })).sort((x, y) => y.a - x.a);
+  let pool = mine(g, me), loss = 0, face = 0;
+  for (const { u, a } of as) for (let k = 0; k < (has(u, '이중') ? 2 : 1); k++) {
+    if (!pool.length || has(u, '직공')) { face += a; continue; }
+    const gd = pool.filter(t => has(t, '수호')), l = gd.length ? gd : pool; let b = null, bs = 0;
+    for (const t of l) {
+      const d = (t.pos === 'atk' ? atkOf(g, t, 1) : defOf(g, t, 1)) + (BEAT[C[t.id].col] === C[u.id].col ? ADV : 0), A = a + (BEAT[C[u.id].col] === C[t.id].col ? ADV : 0);
+      if (A > d) { const s = uval(g, t) * .55 + (t.pos === 'atk' ? (A - d) * .5 : 0); if (s > bs) { bs = s; b = t; } }
+    }
+    if (b) { loss += bs; if (b.pos === 'atk') face += 0; pool = pool.filter(t => t !== b); }
+  }
+  if (!mine(g, me).length) face += 900;
+  if (face >= g.p[me].lp) loss += 6000; return loss + face * .45;
+}
+function score(g, me) {
+  if (g.over !== null) return g.over === me ? 1e6 : -1e6;
+  const P = g.p[me], Q = g.p[1 - me]; let s = P.lp * .45 - Q.lp * .5 + (Q.lp < 2000 ? (2000 - Q.lp) * .4 : 0);
+  for (const u of mine(g, me)) s += uval(g, u) * (u.fz > 1 ? .9 : 1); for (const u of foes(g, me)) s -= uval(g, u) * (u.fz ? .8 : 1.05);
+  for (const h of P.hand) s += hval(g, me, h); s -= Q.hand.length * 330;
+  for (const b of P.back) if (b) s += b.set ? 480 + C[b.id].rar * 60 : 350 + (C[b.id].v || 0);
+  for (const b of Q.back) if (b) s -= b.set ? 500 : 350 + (C[b.id].v || 0);
+  s += Math.min(3, P.grave.filter(i => C[i].k === 'u').length) * 15; return s - threat(g, me) * .8;
+}
+function legal(g) {
+  const me = g.cur, P = g.p[me], out = [], seen = new Set(), top = l => l.length > 4 ? l.slice().sort((a, b) => tval(g, b) - tval(g, a)).slice(0, 4) : l;
+  for (const h of P.hand) {
+    if (h.id === '?' || seen.has(h.id)) continue; seen.add(h.id); const c = C[h.id]; if (!canPlay(g, h)) continue;
+    if (c.k === 'u') {
+      const tr = mine(g, me).sort((a, b) => uval(g, a) - uval(g, b)).slice(0, need(c)).map(u => u.uid), xs = summonTargets(g, h, tr);
+      for (const pos of c.star >= 5 && c.atk > c.def ? ['atk'] : ['atk', 'def']) for (const x of xs && xs.length ? top(xs) : [undefined]) out.push({ t: 'sum', h: h.uid, pos, tr, x });
+    } else if (c.k === 't') out.push({ t: 'set', h: h.uid });
+    else for (const x of c.tg ? top(targets(g, me, c.tg, h)) : [undefined]) out.push({ t: 'sp', h: h.uid, x });
+  }
+  for (const u of mine(g, me)) {
+    for (const x of atkTargets(g, u)) out.push({ t: 'atk', u: u.uid, x });
+    if (canPos(g, u)) out.push({ t: 'pos', u: u.uid });
+    if (canAct(g, u)) for (const x of C[u.id].atg ? targets(g, me, C[u.id].atg) : [undefined]) out.push({ t: 'act', u: u.uid, x });
+  }
+  return out;
+}
+const AILV = [null, { k: 1, d: 3, n: 900, skip: .22 }, { k: 2, d: 5, n: 160, skip: .04 }, { k: 4, d: 6, n: 0, skip: 0 }, { k: 6, d: 7, n: 0, skip: 0 }];
+function aiPick(g0, lv) {
+  const me = g0.cur, o = AILV[lv], g = cl(g0); g.sim = true; const nz = () => o.n ? (Math.random() - .5) * o.n : 0;
+  if (o.skip && Math.random() < o.skip) return { t: 'end' };
+  const risk = g.p[1 - me].back.filter(b => b && b.set).length * (lv > 2 ? 45 : 0), base = score(g, me); let beams = [{ g, f: null, s: base, c: 0 }], best = { s: base + 20, f: null };
+  for (let d = 0; d < o.d && beams.length; d++) {
+    const cand = [], seen = new Set();
+    for (const b of beams) for (const a of legal(b.g)) {
+      const n = cl(b.g); apply(n, a); if (n.cur !== me && n.over === null) continue;
+      const c = b.c + (a.t === 'atk' ? risk : a.t === 'pos' ? 15 : 0), s = score(n, me) - c + nz(); const key = Math.round(s * 10) + ':' + n.p[me].hand.length; if (!o.n && seen.has(key)) continue; seen.add(key);
+      if (n.over === me) return b.f || a; cand.push({ g: n, f: b.f || a, s, c });
+    }
+    cand.sort((x, y) => y.s - x.s); beams = cand.slice(0, o.k); if (beams[0] && beams[0].s > best.s) best = beams[0];
+  }
+  return best.f || { t: 'end' };
+}
+function aiRespond(g, a, lv) {
+  const l = trapOptions(g, a); if (!l.length) return null; const me = 1 - g.cur; if (lv === 1 && Math.random() < .4) return null;
+  const sim = r => { const n = cl(g); n.sim = true; apply(n, { ...a, resp: r }); return score(n, me); };
+  const no = sim(null); let b = null, bs = no + 60; for (const t of l) { const s = sim(t.uid); if (s > bs) { bs = s; b = t.uid; } } return b;
+}
+
+const { artURI, GROUND, gkey } = (() => {
+/* ===== 카드 표식: 옻칠 바탕에 자개를 박은 듯한 단순 문양 (64×64) ===== */
+const p = (d, x = '') => `<path d="${d}" fill="url(#q)" ${x}/>`, k = d => `<path d="${d}" fill="#K"/>`,
+  c = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#q)"/>`, ck = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#K"/>`,
+  e = (x, y, a, b, t = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="url(#q)" transform="rotate(${t} ${x} ${y})"/>`, ek = (x, y, a, b, t = 0) => e(x, y, a, b, t).replace('url(#q)', '#K'),
+  l = (d, w = 3) => `<path d="${d}" fill="none" stroke="url(#q)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, lk = (d, w = 2) => l(d, w).replace('url(#q)', '#K'),
+  m = s => s + `<g transform="matrix(-1 0 0 1 64 0)">${s}</g>`, t = (s, f) => `<g transform="${f}">${s}</g>`, rot = (s, n, x = 32, y = 32, a0 = 0) => Array.from({ length: n }, (_, i) => t(s, `rotate(${a0 + 360 / n * i} ${x} ${y})`)).join('');
+const bird = p('M0 7Q7-1 13 6Q19-1 26 7Q18 5 13 13Q8 5 0 7Z'), fox = p('M12 14L24 24H40L52 14L50 36L32 54L14 36Z') + m(k('M20 34L28 38L22 39Z')) + ck(32, 50, 2.4),
+  flame = p('M32 6C36 18 50 24 50 40A18 18 0 0 1 14 40C14 30 22 28 22 18C28 20 30 26 30 30C34 24 34 14 32 6Z'),
+  toadB = e(32, 40, 22, 15) + m(c(20, 25, 7) + ck(20, 25, 3)) + lk('M16 41Q32 51 48 41', 2.4), drumF = c(32, 34, 19) + lk('M32 15A9.5 9.5 0 0 1 32 34A9.5 9.5 0 0 0 32 53', 3) + ck(32, 24.5, 2.6) + ck(32, 43.5, 2.6),
+  roof = p('M4 28Q18 24 32 8Q46 24 60 28L56 32H8Z'), talis = p('M19 6H45V58H19Z') + lk('M24 12H40M24 52H40', 2),
+  king = 'M26 14H38M27 19H37M25 24H39M32 14V24', dragonH = m(l('M24 20Q14 16 14 4M17 13L8 10', 3.4) + l('M22 44Q8 44 6 56', 2.4)) + p('M32 14C42 14 48 22 47 32L42 40L40 56H24L22 40L17 32C16 22 22 14 32 14Z') + m(k('M20 28L29 32L22 34Z') + ck(28, 47, 1.9)) + lk('M25 52H39', 2),
+  tigerH = m(c(17, 17, 7.5) + ck(17, 17, 3)) + p('M32 12C46 12 54 22 53 34C52 48 42 54 32 54C22 54 12 48 11 34C10 22 18 12 32 12Z') + m(lk('M12 32H20M13 40L20 38', 2.6) + ek(23.5, 32, 3.2, 3.6)) + k('M28 40H36L32 44Z') + lk('M32 44V47M26 49Q32 51 38 49');
+const ART = {
+  seed: m(p('M32 32C30 20 20 14 9 16C11 28 21 35 32 32Z')) + l('M32 32V46') + e(32, 50, 11, 7) + m(ck(28, 50, 1.5)),
+  sparrow: t(bird, 'translate(8 10) scale(1.1)') + t(bird, 'translate(28 28) scale(1.2)') + t(bird, 'translate(6 42)'),
+  flower: p('M6 40Q6 26 14 25Q20 36 34 36Q46 36 55 25Q61 28 58 42Q52 50 31 50Q10 50 6 40Z') + rot(ck(17, 37.6, 2), 5, 17, 41) + ck(47, 41, 2) + ck(53, 37, 1.6),
+  jang: p('M18 16Q20 5 32 5Q44 5 46 16V60H18Z') + m(ck(25, 23, 5) + c(25, 23, 2)) + lk('M32 25V33M18 14H46', 2.4) + k('M23 38H41V45H23Z') + l('M27.5 38V45M32 38V45M36.5 38V45', 1.4),
+  bamboo: l('M20 58V44M20 40V25M20 21V6', 7) + p('M24 24Q36 14 42 18Q36 26 24 24Z') + p('M50 6L55 10L36 46L31 43Z') + l('M27 41L39 48M32 47L27 57', 3.6),
+  duck: l('M32 34V60', 4) + p('M8 24Q16 34 34 34Q50 34 50 22Q58 22 60 18Q54 16 53 11Q46 6 42 13Q42 22 32 22Q20 22 8 24Z') + ck(48, 13, 1.7),
+  cub: tigerH, vine: l('M12 52H44Q54 52 54 44Q54 36 44 36H22Q14 36 14 28Q14 20 24 20H40', 7) + e(45, 19, 9, 6.5) + ck(48, 17, 1.8) + l('M53 20L60 18M53 20L60 23', 1.6),
+  pinwheel: rot(p('M32 32L32 8Q48 8 46 26Z'), 4) + ck(32, 32, 3) + '', sansin: p('M3 54L20 24L29 38L42 14L61 54Z') + lk('M42 14L38 26L43 23L46 30', 2.4) + c(16, 13, 6),
+  tree: p('M27 38H37L41 60H23Z') + c(20, 28, 12) + c(44, 28, 12) + c(32, 17, 13) + e(32, 32, 16, 9) + lk('M12 38Q32 46 52 38', 2) + l('M22 41V48M42 41V48', 2.4),
+  cyong: dragonH, ember: flame + m(ek(26, 40, 2.6, 4)) + lk('M29 49Q32 51 35 49'),
+  dfly: l('M32 18V58', 4.5) + c(32, 13, 6) + m(e(18, 21, 14, 4.2, 14) + e(18, 31, 12, 4, -14)), toad: toadB + t(flame, 'translate(23 2) scale(.28)'),
+  clown: p('M12 14Q32 4 52 14Q54 44 32 58Q10 44 12 14Z') + m(lk('M18 27Q23 21 28 27', 3) + ck(19, 36, 3)) + k('M22 40Q32 48 42 40Q38 52 32 52Q26 52 22 40Z'),
+  archer: l('M20 8Q48 14 48 32Q48 50 20 56', 4.5) + l('M20 8V56', 1.6) + l('M6 32H56', 3) + p('M52 25L62 32L52 39Z') + p('M4 26H12L16 32L12 38H4L8 32Z'),
+  foxling: fox, cracker: rot(p('M32 4L35 18H29Z'), 8, 32, 24) + c(32, 24, 6) + l('M32 34V60', 3), bull: m(p('M22 22Q8 22 6 6Q14 14 28 14Z') + p('M16 24L8 30L18 32Z')) + p('M20 14H44L46 34L40 54H24L18 34Z') + m(ck(25, 28, 2.6)) + lk('M28 47A4 4 0 1 0 36 47', 2.4),
+  smith: p('M10 40H54Q50 46 40 47V52H46V58H18V52H24V47Q12 46 10 40Z') + t(p('M18 8H44V20H18Z') + l('M31 20V36', 4.5), 'rotate(24 32 20)'),
+  gumiho: rot(e(32, 15, 5, 14), 1, 32, 44) + [-80, -58, -38, -19, 19, 38, 58, 80].map(a => t(e(32, 14, 4.8, 13), `rotate(${a} 32 42)`)).join('') + `<circle cx="32" cy="42" r="17" fill="#K"/>` + t(fox, 'translate(13 24) scale(.6)'),
+  bulga: p('M14 18Q32 4 50 18L54 38Q46 46 40 40Q40 60 26 58Q22 54 28 52Q32 50 24 40Q18 46 10 38Z') + m(ck(24, 26, 2.8) + p('M14 18L6 8L20 12Z')) + p('M32 10L28 1H36Z') + lk('M29 44H36M29 49H35', 1.6),
+  jujak: m(p('M30 22Q14 20 4 6Q2 24 12 32Q6 32 4 30Q8 42 28 42Z')) + p('M32 10Q38 12 37 22L38 42L32 48L26 42L27 22Q26 12 32 10Z') + l('M32 46V60M30 46Q26 56 18 58M34 46Q38 56 46 58', 2.8) + ck(32, 17, 1.8) + l('M32 10L30 4M33 10L36 4', 1.8),
+  pup: m(p('M20 14Q6 14 8 36Q14 42 20 32Z')) + p('M18 16Q32 8 46 16Q50 34 44 46Q32 58 20 46Q14 34 18 16Z') + m(ck(25, 29, 2.8)) + ek(32, 38, 4, 3) + lk('M32 41V45M27 47Q32 49 37 47'),
+  jar: p('M20 8H44V14Q58 22 56 38Q54 54 42 58H22Q10 54 8 38Q6 22 20 14Z') + lk('M20 15H44', 2.2) + m(ek(24, 34, 3, 4.5)) + lk('M10 44Q32 50 54 44', 1.8), straw: t(e(32, 32, 9, 22) + ek(32, 24, 5, 9) + l('M26 24H38M27 30L37 18M37 30L27 18', 1.8), 'translate(-12 0) rotate(-8 32 32)') + t(e(32, 32, 9, 22) + ek(32, 24, 5, 9) + l('M26 24H38M27 30L37 18M37 30L27 18', 1.8), 'translate(12 0) rotate(8 32 32)'),
+  mill: p('M12 24V34Q32 44 52 34V24Z') + e(32, 24, 20, 8) + p('M6 42V50Q32 62 58 50V42Q32 54 6 42Z') + ek(32, 23, 4, 1.8) + l('M46 22V9', 4),
+  mole: p('M14 52Q12 18 32 14Q52 18 50 52Z') + e(32, 52, 28, 6) + ek(32, 31, 5, 3.6) + m(ck(24, 25, 1.7) + p('M8 40L16 34L18 46L8 48Z') + lk('M12 41L10 46', 1.4)),
+  dokk: t(p('M26 6Q32 0 38 6L42 40Q32 46 22 40Z') + l('M32 42V60', 5) + ck(28, 14, 2.2) + ck(36, 14, 2.2) + ck(32, 23, 2.2) + ck(27, 32, 2.2) + ck(37, 32, 2.2), 'rotate(35 32 32)'),
+  goldtoad: toadB + `<circle cx="32" cy="50" r="12" fill="#K"/>` + c(32, 50, 10) + k('M28.5 46.5H35.5V53.5H28.5Z'), hareu: p('M20 14Q32 0 44 14L46 18H18Z') + p('M20 20H44V34Q50 38 50 60H14Q14 38 20 34Z') + m(ck(26, 26, 3.2)) + lk('M32 27V33M27 38H37M18 47H32M32 53H46', 2.4),
+  wrestler: c(32, 13, 8) + p('M10 28Q20 20 32 24Q44 20 54 28L56 42L46 44L44 60H34V50H30V60H20L18 44L8 42Z') + lk('M19 42H45M30 42L27 50', 3), dokking: p('M32 2L37 14H27Z') + p('M12 18Q32 8 52 18Q58 44 32 60Q6 44 12 18Z') + m(ck(23, 29, 5) + c(24, 30, 2) + lk('M15 20L28 24', 2.6)) + k('M18 42H46Q42 52 32 53Q22 52 18 42Z') + m(p('M22 42L24.5 48L27 42Z')),
+  dolmen: p('M4 24L14 14H52L60 24L54 30H8Z') + p('M14 32H24L26 58H12Z') + p('M40 32H50L52 58H38Z'), hwang: l('M50 54Q60 34 42 30Q20 26 24 14Q28 4 40 8', 8) + l('M50 54Q32 62 14 50', 5) + t(dragonH, 'translate(24 -4) scale(.6)') + c(18, 38, 7) + l('M9 30Q18 22 27 32', 2),
+  crane: p('M4 22L26 34L20 50Z') + p('M26 34L34 6L42 36L32 52Z') + p('M42 36L52 18L60 24L54 24L44 44Z') + lk('M34 8L33 50', 1.6), rabbit: m(e(24, 16, 5, 14, -8)) + e(32, 40, 17, 16) + m(ck(25, 38, 2.6) + ek(23.5, 14, 1.8, 8, -8)) + k('M29.5 44H34.5L32 47Z') + lk('M32 47V50'),
+  shield: p('M32 4L54 12Q56 44 32 60Q8 44 10 12Z') + lk('M32 11L48 17Q49 41 32 52Q15 41 16 17Z', 2) + ck(32, 30, 6) + c(32, 30, 3), monk: l('M32 10A4 4 0 1 0 32 3', 2.6) + p('M20 14H44Q48 34 52 50H12Q16 34 20 14Z') + lk('M17 24H47M13 44H51', 2) + ck(32, 34, 5) + p('M26 54H38L36 60H28Z'),
+  hwarang: l('M20 60L46 18', 4) + p('M42 20L52 4L52 24Z') + p('M40 26Q58 28 56 44Q46 44 36 32Z') + lk('M42 29L53 41', 1.4) + rot(e(17, 18, 3.2, 6), 5, 17, 24) + ck(17, 24, 2.2), knife: t(p('M28 4Q36 4 37 32H27Q26 14 28 4Z') + p('M22 32H42V37H22Z') + p('M27 38H37V56Q32 60 27 56Z') + lk('M27 44H37M27 50H37', 1.6), 'rotate(38 32 32)') + l('M14 48Q22 54 16 60', 2.4),
+  angel: e(32, 46, 24, 8) + c(20, 40, 9) + c(34, 35, 12) + c(46, 41, 8) + l('M10 24Q20 8 32 18Q44 28 54 10', 4) + lk('M22 45A6 6 0 1 1 33 45', 2), dancer: m(p('M8 4L16 6L42 44L37 48Z') + l('M33 50L45 41M42 48L50 58', 3.6)),
+  cheonma: p('M20 58Q22 44 18 36L8 36L6 28L22 14L24 6L30 12Q46 16 46 38L52 58Z') + ck(21, 22, 2.2) + p('M36 28Q44 10 60 8Q62 26 48 42Z') + lk('M42 34Q46 20 56 13M46 38Q52 28 58 22', 1.8), haetae: rot(c(32, 9, 6), 9) + c(32, 32, 20) + p('M32 2L35 14H29Z') + m(ck(24, 28, 4.4) + c(24.6, 28, 1.8)) + ek(32, 36, 5, 3.4) + k('M20 42Q32 48 44 42Q40 52 32 52Q24 52 20 42Z') + m(p('M24 43L26 48L28.5 44Z')),
+  crow: rot(p('M32 0L35 7H29Z'), 16) + c(32, 32, 23) + k('M16 26Q24 14 34 20Q38 14 44 18L50 22L43 24Q46 36 34 42L16 46L24 38Q18 34 16 26Z') + lk('M28 41V50M33 42V52M38 40V49', 2) + `<circle cx="40" cy="20.6" r="1.4" fill="url(#q)"/>`,
+  empress: p('M10 30L16 12L25 24L32 6L39 24L48 12L54 30L50 38H14Z') + c(16, 11, 3) + c(48, 11, 3) + c(32, 6, 3.4) + lk('M15 33H49', 1.8) + p('M18 42A15 15 0 0 0 46 42A17 17 0 0 1 18 42Z') + '',
+  baekho: tigerH + lk(king, 2.4) + m(p('M27 49L28.5 58L31 50Z')), egg: p('M32 6C46 6 52 26 50 38C48 52 42 58 32 58C22 58 16 52 14 38C12 26 18 6 32 6Z') + lk('M15 32L22 27L28 34L35 26L42 34L50 29', 2.4),
+  cat: p('M12 8L24 18H40L52 8L52 38Q50 56 32 56Q14 56 12 38Z') + m(ek(23, 32, 5, 4) + e(23, 32, 1.2, 3.6) + lk('M8 42L18 42M9 49L19 46', 1.4)) + k('M29.5 41H34.5L32 44Z'), mulgwi: p('M24 44V22Q24 18 27 18V10Q27 6 30.5 7L31 6Q32 3 35 5Q38 5 38 10L40 12Q43 13 42 18L46 26Q50 26 48 32L42 44Z') + lk('M31 10V26M36 9V26M40.5 16L39.5 27', 1.5) + l('M4 48Q11 42 18 48T32 48T46 48T60 48M8 56Q15 50 22 56T36 56T50 56', 3.4),
+  bats: m(p('M32 20Q24 10 6 12Q14 18 12 28Q18 24 22 30Q28 28 32 38Z')) + p('M26 14L30 18H34L38 14L38 26L32 32L26 26Z') + t(m(p('M32 20Q24 10 6 12Q14 18 12 28Q18 24 22 30Q28 28 32 38Z')), 'translate(30 34) scale(.42)') + t(m(p('M32 20Q24 10 6 12Q14 18 12 28Q18 24 22 30Q28 28 32 38Z')), 'translate(6 38) scale(.36)'),
+  ink: t(l('M32 4V34', 4.6) + p('M27 32H37L38 42Q34 48 32 56Q30 48 26 42Z') + lk('M27 36H37', 1.6), 'rotate(32 32 32)') + p('M46 38Q54 50 46 54Q38 50 46 38Z') + c(54, 28, 2.6), eoduk: p('M32 2Q46 4 46 22L56 60H46L42 54L36 60L32 54L28 60L22 54L18 60H8L18 22Q18 4 32 2Z') + m(ek(26, 18, 3.6, 2.6, 14)) + lk('M26 28Q32 25 38 28', 1.8),
+  ferry: p('M4 42Q32 50 60 42Q56 58 46 58H18Q8 58 4 42Z') + p('M20 14A12 12 0 0 1 44 14Q46 24 40 27V33H24V27Q18 24 20 14Z') + m(ck(27, 17, 3.6)) + lk('M29 29V33M32 29V33M35 29V33', 1.4) + l('M52 8L48 46', 2.8), geuseun: p('M8 22Q26 16 32 4Q38 16 56 22Z') + p('M20 25H44L52 58L46 52L42 60L37 52L32 60L27 52L22 60L18 52L12 58Z') + m(ek(27, 32, 3, 2)),
+  mermaid: p('M36 6Q50 20 38 38Q34 46 36 50Q50 46 58 58Q42 54 34 60Q28 54 8 56Q18 44 30 48Q30 42 24 36Q14 20 36 6Z') + lk('M31 16Q36 20 41 17M27 24Q34 29 42 25M27 33Q32 37 38 34', 2) + c(14, 18, 3) + c(20, 9, 2), reaper: e(32, 22, 28, 5) + p('M20 20L22 4H42L44 20Z') + lk('M20.5 17H43.5', 2) + p('M20 28H44L42 42Q32 52 22 42Z') + m(ek(26.5, 34, 3, 1.8) + l('M19 28L16 56', 1.6)),
+  imugi: l('M12 58Q40 58 40 46Q40 38 26 36Q14 34 16 22Q18 12 32 12', 8) + p('M28 6Q48 4 56 14Q48 22 28 19Z') + ck(43, 11.6, 2) + m(''), yama: p('M12 10Q32 2 52 10L48 24H16Z') + m(p('M12 14L2 20L14 22Z')) + p('M18 26H46Q46 44 38 60L32 52L26 60Q18 44 18 26Z') + m(lk('M22 32L29 35', 2.6) + lk('M30 43Q26 42 24 46')) + lk('M26 10H38M27 14.5H37M26 19H38M32 10V19', 1.8),
+  hyunmu: p('M8 40Q10 16 32 16Q54 16 56 40Z') + lk('M20 38L24 24H40L44 38M32 16V24M24 24L14 30M40 24L50 30', 2) + p('M54 34Q64 32 62 42Q58 46 52 42Z') + m(p('M12 42H22L20 54H12Z')) + l('M22 14Q14 4 28 5Q42 8 46 3', 3.4) + c(47, 4, 3.2),
+  sprout: m(p('M32 30C30 18 20 13 8 14C10 27 20 34 32 30Z')) + l('M32 30V54', 4), frog: e(32, 42, 21, 14) + m(c(18, 24, 9) + ck(18, 24, 4) + c(18, 23, 1.6)) + lk('M16 43Q32 53 48 43', 2.6),
+  herb: p('M6 32H58Q56 50 42 54V58H22V54Q8 50 6 32Z') + l('M22 26Q18 20 22 15T22 5M32 26Q28 20 32 15T32 5M42 26Q38 20 42 15T42 5', 3), bolt: talis + k('M35 16L24 34H31L28 48L40 29H33Z'), judge: p('M38 2L12 34H28L22 62L52 26H35Z') + l('M8 12L14 18M56 44L50 40M52 10L48 14', 2.6),
+  skyfall: p('M4 30A28 28 0 0 1 28 4L26 16L34 22L28 30L16 28Z') + p('M36 4A28 28 0 0 1 60 30L48 26L40 32L42 18Z') + p('M18 38L26 36L28 46L20 50Z') + p('M36 40L46 34L50 46L40 52Z') + p('M28 54L34 52L33 61Z'), pouch: p('M22 18Q8 30 10 44Q12 58 32 58Q52 58 54 44Q56 30 42 18Z') + p('M20 6L26 10L32 5L38 10L44 6L42 16H22Z') + l('M18 18H46', 3) + lk('M32 30V50M24 36H40M25 44H39', 2.6),
+  gamtu: p('M14 40Q12 14 24 16Q30 6 42 12Q52 16 50 40Z') + p('M8 42H56V50H8Z') + lk('M26 20Q30 28 28 38M40 16Q36 26 40 38', 1.8) + `<g opacity=".7">${l('M14 58H18M26 58H30M38 58H42M50 58H52', 2.4)}</g>`, club: t(p('M27 10Q32 5 37 10L40 38Q32 43 24 38Z') + l('M32 40V56', 4.4) + ck(32, 17, 2) + ck(29, 27, 2) + ck(35, 27, 2), 'rotate(-35 32 32)') + rot(p('M48 8L49.6 14H46.4Z'), 4, 48, 16) + rot(p('M54 28L55 32H53Z'), 4, 54, 33.5),
+  whet: p('M6 44L48 40L58 46L54 56L14 60L6 54Z') + p('M10 36L44 8Q54 4 56 8Q54 18 42 26L18 40Z') + lk('M7 48L56 45', 1.6), yeoui: c(32, 36, 15) + lk('M23 34A10 10 0 0 1 32 26', 2.4) + p('M32 2Q38 12 34 18H30Q26 12 32 2Z') + m(p('M14 12Q22 16 21 24L17 27Q10 22 14 12Z') + p('M4 32Q12 32 14 38L13 42Q5 40 4 32Z')),
+  fan: p('M32 56L4 28A40 40 0 0 1 60 28Z') + lk('M32 56L12 21M32 56L22 17M32 56V15M32 56L42 17M32 56L52 21', 1.6) + l('M8 12Q14 4 20 9M44 8Q52 2 56 11', 2.6), palm: p('M34 44Q8 40 10 14Q14 8 22 6Q50 2 54 24Q54 40 34 44Z') + lk('M34 44Q28 24 20 10M32 34L46 14M30 28L12 22M33 38L52 26', 1.8) + l('M34 44L42 60', 4.4),
+  flood: p('M4 50Q4 20 28 14Q44 12 48 24Q40 18 34 24Q28 32 40 40Q52 44 60 38V58H4Z') + lk('M10 48Q12 30 26 24M18 52Q22 40 30 42', 2) + c(54, 14, 3) + c(46, 8, 2), soul: p('M34 4Q30 16 42 22Q54 30 50 44Q46 58 32 58Q16 58 14 42Q14 30 24 26Q18 40 28 42Q38 42 34 32Q26 20 34 4Z'),
+  debt: p('M14 8H50V52H14Z') + e(32, 8, 21, 4) + e(32, 54, 21, 4) + lk('M22 18V44M30 18V38M38 18V34', 2.4) + k('M36 38H46V48H36Z') + l('M39 41H43V45H39Z', 1.4), bell: l('M32 4V18', 5) + p('M22 18H42Q44 34 52 44H12Q20 34 22 18Z') + c(32, 50, 5) + l('M6 26Q2 32 6 38M58 26Q62 32 58 38', 2.4) + lk('M20 32H44', 2),
+  drum: p('M12 16Q2 32 12 48H52Q62 32 52 16Z') + lk('M14 17Q8 32 14 47M50 17Q56 32 50 47M20 17L28 47L36 17L44 47', 2) + '', incense: p('M12 34H52Q50 50 40 52L44 60H20L24 52Q14 50 12 34Z') + m(l('M12 36Q4 36 8 44', 2.6)) + l('M32 30Q22 24 32 18T32 4M42 28Q48 22 42 16', 3) + lk('M18 41H46', 1.8),
+  snow: rot(l('M32 32V6M32 14L25 8M32 14L39 8M32 22L26 17M32 22L38 17', 3), 6), wardrum: drumF + m(l('M6 4L20 16', 4)), twin: t(p('M14 8Q32 2 50 8Q52 38 32 50Q12 38 14 8Z') + m(ek(25, 22, 3.6, 2.6)) + lk('M26 34Q32 38 38 34'), 'translate(-9 0) scale(.86)') + `<g opacity=".5">${t(p('M14 8Q32 2 50 8Q52 38 32 50Q12 38 14 8Z'), 'translate(18 12) scale(.86)')}</g>`,
+  morph: t(e(32, 42, 21, 14) + m(c(18, 24, 9) + ck(18, 24, 4)) + lk('M16 43Q32 53 48 43', 2.6), 'translate(12 14) scale(.62)') + l('M8 40A25 25 0 0 1 44 10M56 24A25 25 0 0 1 30 58', 3) + p('M42 4L52 13L40 17Z') + p('M32 52L22 58L32 63Z'), stone: p('M10 40L18 26L32 24L42 34L38 50L18 52Z') + p('M40 14L50 10L58 18L52 28L42 26Z') + p('M46 42L54 40L58 48L52 54L45 50Z') + lk('M18 26L24 38L38 50M24 38L42 34', 1.8) + l('M20 14L28 18M30 6L36 10', 2.4),
+  scale: l('M32 6V54M10 16L54 12M20 58H44', 3.6) + m('') + l('M12 16L5 36M12 16L19 36M52 12L45 30M52 12L59 30', 1.6) + p('M2 36H22Q20 46 12 46Q4 46 2 36Z') + p('M42 30H62Q60 40 52 40Q44 40 42 30Z'), brazier: t(flame, 'translate(14 -2) scale(.56)') + p('M8 34H56Q54 48 44 50L48 60H42L38 52H26L22 60H16L20 50Q10 48 8 34Z') + lk('M13 40H51', 1.8),
+  well: p('M10 32H54V58H10Z') + lk('M10 41H54M10 50H54M24 32V41M40 32V41M32 41V50M18 41V50M46 41V50M24 50V58M40 50V58', 1.8) + p('M24 4A12 12 0 1 0 40 20A13 13 0 0 1 24 4Z') + '', flag: l('M14 4V60', 3.6) + p('M16 6Q30 0 40 8T60 8V38Q50 44 40 38T16 38Z') + rot(ck(37, 15, 2.8), 5, 37, 22) + ck(37, 22, 1.8),
+  fog: p('M8 34L24 10L34 24L42 14L56 34Z') + l('M4 40H44M52 40H60M12 48H58M6 56H32M40 56H54', 3.4), shrine: e(32, 52, 24, 7) + e(32, 40, 17, 6.4) + e(32, 29, 12, 5.4) + e(32, 19.5, 8, 4.6) + e(32, 11.5, 4.6, 3.6) + lk('M8 47H56M16 35H48M21 24H43', 1.4),
+  phantom: p('M32 4Q50 4 50 28V58L44 52L38 58L32 52L26 58L20 52L14 58V28Q14 4 32 4Z') + m(ek(25, 26, 4, 5.4)) + ek(32, 39, 3.4, 4.4), hidden: p('M4 32Q32 6 60 32Q32 58 4 32Z') + ck(32, 32, 11) + c(32, 32, 6.4) + l('M32 4V9M12 9L15 14M52 9L49 14M32 55V60', 2.8), rope: l('M4 14Q32 32 60 14', 7) + lk('M12 15L16 22M20 19L24 25M29 21L32 27M39 19L42 25M48 16L50 22', 1.8) + p('M14 26H22V38H18V50H10V38H14Z') + p('M29 30H37V42H33V56H25V42H29Z') + p('M44 26H52V38H48V50H40V38H44Z'),
+  spear: l('M14 10L38 34L14 58', 4.4) + p('M10 4L22 10L12 18Z') + p('M10 62L22 56L12 48Z') + l('M46 6V58M54 12V52', 4), pit: `<ellipse cx="32" cy="42" rx="28" ry="15" fill="url(#q)"/>` + ek(32, 43, 22, 10.5) + p('M16 47L20 34L24 50Z') + p('M27 51L32 34L37 51Z') + p('M40 50L44 34L48 47Z') + p('M32 4L40 16H35V26H29V16H24Z'), salt: p('M12 30H52L46 58H18Z') + p('M16 28Q32 8 48 28Z') + lk('M14 38H50', 1.8) + c(14, 14, 2.4) + c(24, 7, 2.2) + c(42, 8, 2.6) + c(52, 16, 2) + ck(28, 22, 1.4) + ck(36, 20, 1.4),
+  thorn: l('M4 46Q20 22 34 34T60 16', 5) + p('M14 34L8 20L22 28Z') + p('M28 32L32 14L38 34Z') + p('M46 28L44 10L54 22Z') + p('M20 34L24 50L30 33Z') + p('M42 33L48 48L52 24Z'), burn: p('M19 6H45V34L40 30L36 40L31 32L26 42L19 34Z') + lk('M25 13H39M25 19H39M32 13V27', 2) + t(flame, 'translate(18 36) scale(.44)') + t(flame, 'translate(4 40) scale(.3)') + t(flame, 'translate(42 40) scale(.32)'),
+  mirror: c(32, 26, 21) + lk('M32 9A17 17 0 1 1 31.9 9', 2) + lk('M24 22L32 14M24 32L42 14', 2.6) + l('M32 46V60', 5), magpie: p('M4 20L16 14Q22 6 30 10Q46 14 46 34L62 54L40 44Q22 46 18 28L16 20Z') + ck(21, 14.6, 1.9) + k('M28 24Q40 26 42 38Q28 38 28 24Z') + l('M30 44V56M36 44V54', 2) + p('M4 24H12V34H4Z')
+};
+const GROUND = { g: ['#1f7d70', '#0d3f3a'], r: ['#c23a2a', '#6a1712'], y: ['#b5832a', '#5c3a0c'], w: ['#7487a8', '#33415c'], b: ['#4a3f86', '#1d1740'], s: ['#a8436f', '#4f1735'], t: ['#5e4a5c', '#251a28'] };
+const gkey = c0 => c0.k === 'u' ? c0.col : c0.k === 't' ? 't' : 's';
+const artCache = {};
+function artURI(id) {
+  if (artCache[id]) return artCache[id]; const c0 = C[id], [a, b] = GROUND[gkey(c0)], r = c0.rar;
+  const q = r === 5 ? ['#d7fff1', '#ffe0f0', '#d9d2ff', '#c9f4ff'] : r === 4 ? ['#fff3d2', '#ffd9e6', '#e4dcff', '#fff0c8'] : r === 3 ? ['#fbeef6', '#e2d6f7', '#f7e6ee', '#dfe9f7'] : r === 2 ? ['#f4f7f7', '#d3e4e8', '#f3f0ee', '#d9e6ea'] : ['#f1e7dc', '#e2d3c4', '#f1e7dc', '#ddcdbd'];
+  const ring = rot('<path d="M32-3Q36 1 32 5Q28 1 32-3Z" fill="#fff" opacity=".13"/>', r >= 4 ? 16 : 8) + (r >= 3 ? '<circle cx="32" cy="32" r="33" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>' : '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 80 80"><defs><radialGradient id="z" cy=".42" r=".72"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><linearGradient id="q" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">${q.map((x, i) => `<stop offset="${i / 3}" stop-color="${x}"/>`).join('')}</linearGradient></defs><rect x="-8" y="-8" width="80" height="80" fill="url(#z)"/>${ring}<g transform="translate(0 1.6)" opacity=".28" style="filter:brightness(0)">${ART[id]}</g>${ART[id]}</svg>`.replaceAll('#K', b);
+  return artCache[id] = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+return { artURI, GROUND, gkey };
+})();
+
+/* ===== 화면 ===== */
+const $ = id => document.getElementById(id), KEY = 'obang1';
+const store = Object.assign({ decks: [[], [], []], deck: 'g', foe: 'f1', wins: {}, spd: 1, mute: false, duel: null }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { } };
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ms = n => n * (store.spd === 2 ? .5 : 1) * (calm ? .6 : 1);
+let wake = null; const nap = n => new Promise(r => { const t0 = setTimeout(done, ms(n)); function done() { clearTimeout(t0); wake = null; r(); } wake = done; });
+const jo = (w, a, b) => { const x = w.charCodeAt(w.length - 1) - 0xAC00; return w + (x >= 0 && x < 11172 && x % 28 ? a : b); };
+const HUE = { g: '#7fe3c4', r: '#ff9a6b', y: '#ffd777', w: '#dfe9ff', b: '#a99bff', s: '#ffb3d6', t: '#cbb0c8' };
+const FACE = i => artURI(i);
+
+/* --- 카드 마크업 --- */
+function mini(id) {
+  const c0 = C[id], u = c0.k === 'u', n = c0.name;
+  return `<div class="in"><img src="${artURI(id)}" alt=""><span class="el">${u ? COL[c0.col].n : c0.k === 't' ? '함' : '법'}</span>${u ? `<span class="sr">★${c0.star}</span>` : ''}<span class="nm${n.length > 6 ? ' lg' : ''}">${n}</span>${u ? `<span class="ad"><span>${c0.atk}</span><i>${c0.def}</i></span>` : `<span class="ad k">${c0.kind === '함정' ? '함정' : c0.kind === '일반' ? '마법' : c0.kind + ' 마법'}</span>`}</div><div class="bk"></div>`;
+}
+const cardEl = (id, x = '') => `<div class="cd r${C[id].rar}" tabindex="0" role="button" aria-label="${C[id].name}" data-id="${id}" ${x}>${mini(id)}</div>`;
+function big(id, u) {
+  const c0 = C[id], un = c0.k === 'u', a = u && duel ? atkOf(duel, u) : c0.atk, d = u && duel ? defOf(duel, u) : c0.def;
+  return `<article class="big r${c0.rar}"><header><i>${un ? COL[c0.col].n : c0.k === 't' ? '함' : '법'}</i><b>${c0.name}</b>${un ? `<span style="color:#ffe6a8;font-weight:700">★${c0.star}</span>` : ''}</header><img src="${artURI(id)}" alt=""><section><div class="ln"><span>${un ? `${c0.race} · ${COL[c0.col].h}` : c0.k === 't' ? '함정' : c0.kind === '일반' ? '마법' : c0.kind + ' 마법'}</span><span>${c0.token ? '소환수' : RAR[c0.rar]}</span></div><div class="tx${c0.fl ? ' fl' : ''}">${c0.tx}</div>${un ? `<div class="sts"><span>공격<b>${a}</b></span><span>수비<b>${d}</b></span></div>` : ''}</section></article>`;
+}
+function extra(id, u) {
+  const c0 = C[id]; let s = ''; (c0.kw || []).forEach(x => s += `<b>${x}</b> ${KW[x]}<br>`);
+  if (c0.k === 'u') { const w = Object.keys(BEAT).find(x => BEAT[x] === c0.col); s += `<b>상극</b> ${COL[c0.col].n}은 ${COL[BEAT[c0.col]].n}에 강하고 ${COL[w].n}에 약해요.${need(c0) ? ` 소환할 때 제물 ${need(c0)}장이 필요해요.` : ''}`; }
+  if (u) { const t0 = []; if (u.neg) t0.push('효과가 지워짐'); if (u.fz) t0.push('다음 자기 턴까지 공격 불가'); if (u.dir) t0.push('이번 턴 직접 공격 가능'); if (t0.length) s += `<br><b>지금</b> ${t0.join(', ')}`; }
+  return s ? `<p class="kw">${s}</p>` : '';
+}
+
+/* --- 소리 (첫 터치 뒤에 켜진다) --- */
+let AC = null; const audio = () => { if (store.mute) return null; try { AC = AC || new (window.AudioContext || webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch { } return AC; };
+function pluck(f, at = 0, v = .22, len = 1.1) { // 가야금처럼 튕기는 줄 소리
+  const a = AC; if (!a || store.mute) return; const n = Math.round(a.sampleRate / f), N = a.sampleRate * len | 0, b = a.createBuffer(1, N, a.sampleRate), d = b.getChannelData(0), r = new Float32Array(n).map(() => Math.random() * 2 - 1);
+  for (let i = 0; i < N; i++) { const j = i % n, o = r[j]; d[i] = o; r[j] = (o + r[(j + 1) % n]) * .497; }
+  const s = a.createBufferSource(), g0 = a.createGain(); s.buffer = b; g0.gain.value = v; s.connect(g0).connect(a.destination); s.start(a.currentTime + at);
+}
+function thud(f = 90, v = .5, len = .28, nz = .3) {
+  const a = AC; if (!a || store.mute) return; const o = a.createOscillator(), g0 = a.createGain(), T = a.currentTime; o.frequency.setValueAtTime(f * 2, T); o.frequency.exponentialRampToValueAtTime(f * .5, T + len); g0.gain.setValueAtTime(v, T); g0.gain.exponentialRampToValueAtTime(.001, T + len); o.connect(g0).connect(a.destination); o.start(); o.stop(T + len);
+  if (nz) { const N = a.sampleRate * .12 | 0, b = a.createBuffer(1, N, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < N; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / N) ** 2; const s = a.createBufferSource(), h = a.createGain(); s.buffer = b; h.gain.value = nz; s.connect(h).connect(a.destination); s.start(); }
+}
+const PT = [220, 261.6, 293.7, 349.2, 392, 440, 523.3, 587.3, 698.5, 784];
+const SND = { draw: () => pluck(PT[4 + Math.random() * 4 | 0], 0, .12, .5), summon: r => { thud(110, .35, .2, .12); for (let i = 0; i < r; i++) pluck(PT[2 + i * 2 % 9], i * .07, .2); }, spell: () => [5, 7, 9].forEach((x, i) => pluck(PT[x], i * .06, .18)), trap: () => [8, 5, 1].forEach((x, i) => pluck(PT[x], i * .07, .22)), hit: () => thud(80, .7, .3, .5), break: () => thud(160, .25, .16, .45), heal: () => [4, 6, 8].forEach((x, i) => pluck(PT[x], i * .09, .14)), tap: () => pluck(PT[6], 0, .07, .3), turn: () => { thud(70, .5, .4, .1); pluck(PT[0], .05, .2); }, win: () => [0, 2, 4, 5, 7, 9].forEach((x, i) => pluck(PT[x], i * .13, .25, 1.6)), lose: () => [6, 4, 2, 0].forEach((x, i) => pluck(PT[x] / 2, i * .22, .3, 1.8)) };
+
+/* --- 입자 --- */
+const FX = (() => {
+  const cv = $('fx'), x = cv.getContext('2d'); let P = [], run = 0, dpr = 1;
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; };
+  const loop = () => { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, cv.clientWidth, cv.clientHeight); P = P.filter(q => (q.a -= q.f) > 0); for (const q of P) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.vx *= .97; q.r += q.vr; x.globalAlpha = Math.min(1, q.a); x.fillStyle = q.c; if (q.ring) { q.s += q.ring; x.strokeStyle = q.c; x.lineWidth = 5 * q.a; x.beginPath(); x.arc(q.x, q.y, q.s, 0, 7); x.stroke(); continue; } x.save(); x.translate(q.x, q.y); x.rotate(q.r); x.beginPath(); x.moveTo(-q.s, 0); x.lineTo(0, -q.s * .55); x.lineTo(q.s, 0); x.lineTo(0, q.s * .55); x.fill(); x.restore(); } x.globalAlpha = 1; run = P.length ? requestAnimationFrame(loop) : 0; };
+  const go = () => { if (!run) run = requestAnimationFrame(loop); };
+  return {
+    size, burst(px, py, col, n = 22, v = 5) { if (calm) return; const o = cv.getBoundingClientRect(); px -= o.left; py -= o.top; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = v * (.3 + Math.random()); P.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: .09, r: a, vr: .15 * (Math.random() - .5), s: 3 + Math.random() * 6, c: Math.random() < .35 ? '#fff' : col, a: 1.1, f: .02 + Math.random() * .018 }); } go(); },
+    ring(px, py, col, sp = 6) { if (calm) return; const o = cv.getBoundingClientRect(); P.push({ x: px - o.left, y: py - o.top, vx: 0, vy: 0, g: 0, r: 0, vr: 0, s: 10, ring: sp, c: col, a: 1, f: .035 }); go(); }
+  };
+})();
+
+/* --- 화면 전환과 모달 --- */
+let scr = 'home', duel = null, foe = null, busy = false, sel = null, picking = null, stats = null, quit = 0;
+function show(s) { scr = s; document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.id === s)); if (s === 'home') drawHome(); if (s === 'ready') drawReady(); if (s === 'duel') { fit(); FX.size(); } }
+let mDone = null;
+function modal(html, can = true) { $('mbox').innerHTML = html; $('mbox').scrollTop = 0; $('modal').classList.add('on'); $('modal').dataset.can = can ? 1 : ''; return new Promise(r => mDone = r); }
+function closeM(v) { $('modal').classList.remove('on'); const f = mDone; mDone = null; f && f(v); }
+function detail(id, u, tail = '') { modal(big(id, u) + extra(id, u) + tail + `<div class="row"><button data-m="x">닫기</button></div>`); }
+function pickCard(items, title, n = 1, can = true) { // items: {id,key}
+  return modal(`<h2>${title}</h2><div class="pick">${items.map(i => cardEl(i.id, `data-pk="${i.key}"`)).join('')}</div><p class="kw" id="pinfo" style="max-width:none"></p><div class="row">${can ? '<button data-m="x">취소</button>' : ''}<button class="go" id="pok" data-m="pick" data-n="${n}" disabled>${n > 1 ? n + '장 고르기' : '이 카드로'}</button></div>`, can);
+}
+const RULES = `<h2>규칙</h2><div class="rule">
+<div><h3>이기는 법</h3><p>상대 LP 8000을 먼저 0으로 만들면 이겨요. 내 턴마다 카드를 2장 뽑고, 유닛은 두 번까지 소환할 수 있어요.</p></div>
+<div><h3>소환과 제물</h3><p>★4까지는 바로, ★5~6은 내 유닛 1장, ★7~8은 2장을 제물로 바치고 소환해요. 【소환】 효과는 패에서 직접 소환할 때만 나와요.</p></div>
+<div><h3>공격과 수비</h3><p>공격 표시끼리 싸우면 약한 쪽이 파괴되고, 차이만큼 LP가 깎여요. 수비 표시 유닛은 수비력으로 버티며, 파괴돼도 LP는 깎이지 않아요. 상대 유닛이 없으면 플레이어를 직접 때릴 수 있지만, 막 소환한 유닛은 다음 턴부터 가능해요. 맨 첫 턴에는 아무도 공격할 수 없어요.</p></div>
+<div><h3>상극</h3><div class="cyc">${['g', 'y', 'b', 'r', 'w'].map(x => `<i style="background:${GROUND[x][0]}">${COL[x].n}</i>`).join('<span>→</span>')}<span>→ 청</span></div><p>화살표 방향으로 강해요. 강한 쪽은 전투할 때 능력치가 300 올라요.</p></div>
+<div><h3>마법과 함정</h3><p>마법은 내 턴에 몇 장이든 쓸 수 있어요. 함정은 미리 깔아 두면, 상대가 공격·소환·마법을 쓸 때 발동할지 물어봐요.</p></div>
+<div><h3>그 밖에</h3><p>턴이 끝날 때 패는 7장까지예요. 덱이 비면 뽑을 때마다 500 피해를 받아요. 카드를 길게 누르면 자세히 볼 수 있어요.</p></div></div><div class="row"><button class="go" data-m="x">알겠어요</button></div>`;
+
+/* --- 첫 화면 --- */
+function drawHome() {
+  if (!$('fan').innerHTML) {
+    const a = ['cyong', 'baekho', 'hwang', 'jujak', 'hyunmu']; $('fan').innerHTML = a.map(i => cardEl(i)).join('');
+    const spread = () => { const w = $('fan').clientWidth, cwid = $('fan').firstChild.clientWidth || 110, dx = Math.min(cwid * .78, (w - cwid) / 4.2);[...$('fan').children].forEach((n, i) => { const o = i - 2; n.style.transform = `translate(${o * dx}px,${-14 + Math.abs(o) ** 2 * 7}px) rotate(${o * 7}deg)`; n.style.zIndex = 5 - Math.abs(o); }); };
+    spread(); new ResizeObserver(spread).observe($('fan'));
+    const cloud = (x, y, s, f) => `<g transform="translate(${x} ${y}) scale(${f ? -s : s} ${s})"><path d="M0 40H120Q136 40 136 28Q136 16 122 18Q120 2 102 4Q92-10 74-2Q60-8 52 6Q34 2 32 18Q14 14 12 28Q4 30 0 40M52 6Q58 20 72 18M102 4Q92 12 98 22M32 18Q34 28 46 28"/></g>`;
+    $('inlay').innerHTML = `<g fill="none" stroke="#e7d3e2" stroke-width="1.5" opacity=".6">${cloud(-30, 90, 1.1)}${cloud(430, 170, 1.2, 1)}${cloud(-50, 610, 1.3)}${cloud(440, 680, 1.2, 1)}<circle cx="200" cy="370" r="172"/><circle cx="200" cy="370" r="180"/>${Array.from({ length: 24 }, (_, i) => `<path d="M200 178Q208 187 200 196Q192 187 200 178" transform="rotate(${i * 15} 200 370)"/>`).join('')}</g>`;
+  }
+  $('resume').hidden = !store.duel; $('mute1').textContent = store.mute ? '소리 꺼짐' : '소리 켜짐';
+}
+const deckOf = id => id[0] === 'm' ? { id, name: '내 덱 ' + (+id[1] + 1), tx: `${store.decks[+id[1]].length}/30장`, face: store.decks[+id[1]].slice().sort((a, b) => C[b].rar - C[a].rar || (C[b].star || 0) - (C[a].star || 0))[0], list: store.decks[+id[1]] } : DECKS.find(d => d.id === id);
+function drawReady() {
+  $('foes').innerHTML = FOES.map(f => `<button class="foe${store.foe === f.id ? ' on' : ''}" data-foe="${f.id}"><img src="${artURI(f.face)}" alt=""><div><b>${f.name}</b><small>${f.role}</small><em>${['', '쉬움', '보통', '어려움', '최강'][f.lv]}${store.wins[f.id] ? ` · ${store.wins[f.id]}승` : ''}</em></div></button>`).join('');
+  const ms0 = store.decks.map((d, i) => d.length === 30 ? 'm' + i : 0).filter(Boolean); if (store.deck[0] === 'm' && !ms0.includes(store.deck)) store.deck = 'g';
+  $('dks').innerHTML = [...ms0, ...DECKS.map(d => d.id)].map(i => { const d = deckOf(i); return `<button class="dk${store.deck === i ? ' on' : ''}" data-dk="${i}"><img src="${artURI(d.face)}" alt=""><div><b>${d.name}</b><small>${i[0] === 'm' ? '직접 짠 덱' : d.tx}</small></div></button>`; }).join('');
+}
+
+/* --- 도감과 덱 만들기 --- */
+const bk = { mode: 'book', slot: 0, col: '' };
+function openBook(mode) { bk.mode = mode; if (mode === 'deck' && !store.decks[bk.slot].length) store.decks[bk.slot] = DECKS[bk.slot].list.slice(); show('book'); drawBook(); $('book').scrollTop = 0; }
+const ORDER = [...UNITS, ...SPELLS];
+function drawBook() {
+  const dk = bk.mode === 'deck', D = store.decks[bk.slot]; $('btit').textContent = dk ? '덱 만들기' : '카드 도감';
+  $('slots').style.display = dk ? '' : 'none'; $('slots').innerHTML = [0, 1, 2].map(i => `<button class="${bk.slot === i ? 'on' : ''}" data-slot="${i}">내 덱 ${i + 1}</button>`).join('') + '<button data-a="loadd">추천 덱 불러오기</button><button data-a="filld">남은 자리 채우기</button><button data-a="cleard">비우기</button>';
+  $('cols').innerHTML = [['', '전체'], ...(dk ? [['in', '넣은 카드']] : []), ...Object.keys(COL).map(x => [x, COL[x].n]), ['s', '마법'], ['t', '함정']].map(([v, n]) => `<button class="${bk.col === v ? 'on' : ''}" data-col="${v}">${n}</button>`).join('');
+  const q = $('q').value.trim(), r = +$('rar').value, list = ORDER.filter(i => { const c0 = C[i]; return (!bk.col || (bk.col === 'in' ? D.includes(i) : gkey(c0) === bk.col)) && (!r || c0.rar === r) && (!q || (c0.name + c0.tx + (c0.race || '')).includes(q)); });
+  $('grid').innerHTML = list.map(i => { const n = D.filter(x => x === i).length; return `<div class="cell">${cardEl(i, dk && !n ? 'data-dim="1"' : '')}${dk ? `<div class="cnt"><button data-less="${i}" aria-label="${C[i].name} 빼기" ${n ? '' : 'disabled'}>−</button><span>${n}/${LIMIT[C[i].rar]}</span><button data-more="${i}" aria-label="${C[i].name} 넣기" ${n < LIMIT[C[i].rar] && D.length < 30 ? '' : 'disabled'}>+</button></div>` : ''}</div>`; }).join('') || '<p style="grid-column:1/-1;padding:30px 0;color:var(--dim)">조건에 맞는 카드가 없어요. 등급이나 검색어를 바꿔 보세요.</p>';
+  $('grid').querySelectorAll('[data-dim]').forEach(x => x.classList.add('off'));
+  $('dfoot').style.display = ''; const un = D.filter(i => C[i].k === 'u');
+  $('dfoot').innerHTML = dk ? `<b>${D.length}/30</b><span>유닛 ${un.length} (★5 이상 ${un.filter(i => C[i].star > 4).length}) · 마법 ${D.filter(i => C[i].k === 's').length} · 함정 ${D.filter(i => C[i].k === 't').length}</span><button class="go" data-a="usedeck" ${D.length === 30 ? '' : 'disabled'}>${D.length === 30 ? '이 덱으로 결투' : `${30 - D.length}장 더 필요`}</button>` : `<b>${list.length}종</b><span>유닛 ${list.filter(i => C[i].k === 'u').length} · 마법 ${list.filter(i => C[i].k === 's').length} · 함정 ${list.filter(i => C[i].k === 't').length}</span>`;
+}
+
+/* --- 결투 화면 그리기 --- */
+const nodes = new Map(); let shown = null;
+function fit() {
+  const T = $('tbl'), W = T.clientWidth - 16, H = T.clientHeight; if (!W || !H) return; const wide = innerWidth >= 700, gp = wide ? 14 : 7, fix = (wide ? 132 : 116) + 46 + 6 * 6 + 6 + 14 + 14;
+  let w = Math.min((W - gp * 3) / 4, (H - fix) / (1.36 * 3), 158); w = Math.max(54, Math.floor(w)); const hw = Math.min(w * 1.08, 128, (H - fix - w * 2.72) / 1.36); document.documentElement.style.setProperty('--cw', w + 'px'); document.documentElement.style.setProperty('--hw', Math.max(w, Math.floor(hw)) + 'px'); lay(); FX.size();
+}
+function lay() { const h = $('hand'), n = h.children.length, hw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hw')), W = h.clientWidth; h.style.setProperty('--ov', n > 1 ? Math.max(-6, (n * hw - W) / (n - 1)) + 'px' : '0px'); }
+function node(uid, id) {
+  let n = nodes.get(uid); if (n && n.dataset.id === id) return n; const o = n; n = document.createElement('div'); n.className = 'cd r' + C[id].rar; n.tabIndex = 0; n.setAttribute('role', 'button'); n.dataset.id = id; n.dataset.uid = uid; n.innerHTML = mini(id) + '<div class="pl"><span></span><span></span></div><div class="tags"></div>'; if (o) o.replaceWith(n); nodes.set(uid, n); return n;
+}
+function slots(el, n) { while (el.children.length < n) { const s = document.createElement('div'); s.className = 'sl'; el.append(s); } }
+function barHTML(i) {
+  const me = i === 0, f = foe; return `<img class="pf" src="${artURI(me ? deckFace : f.face)}" alt=""><div class="who"><small><span>${me ? '나' : f.name}</span> <span class="hc"></span></small><b class="lp"></b><div class="lpb"><i></i></div></div><div class="backs"><div class="sl"></div><div class="sl"></div><div class="sl"></div></div><button class="pile gr" data-gr="${i}" aria-label="${me ? '내' : '상대'} 묘지 보기"></button><div class="pile d" aria-label="덱"><span></span></div>`;
+}
+let deckFace = 'cyong';
+function render(s, from) {
+  shown = s; const old = new Map(); nodes.forEach((n, u) => n.isConnected && old.set(u, n.getBoundingClientRect())); const live = new Set();
+  for (const i of [0, 1]) {
+    const P = s.p[i], b = $('b' + i), row = $('u' + i); slots(row, ZN);
+    P.field.forEach((u, k0) => {
+      const sl = row.children[k0]; if (!u) { return; } live.add(u.uid); const n = node(u.uid, u.id), a = atkOf(s, u), d = defOf(s, u), cc = C[u.id];
+      n.className = `cd fd r${cc.rar}${u.pos === 'def' ? ' def' : ''}`; const [A, D] = n.querySelectorAll('.pl span'); A.textContent = a; D.textContent = d; A.className = (u.pos === 'atk' ? 'on ' : '') + (a > cc.atk ? 'up' : a < cc.atk ? 'down' : ''); D.className = (u.pos === 'def' ? 'on ' : '') + (d > cc.def ? 'up' : d < cc.def ? 'down' : '');
+      n.querySelector('.tags').innerHTML = (u.fz ? '<b>공격 불가</b>' : '') + (u.neg && !cc.fl ? '<b>효과 없음</b>' : '') + (u.dir ? '<b>직접 공격</b>' : ''); if (n.parentNode !== sl) sl.append(n);
+    });
+    P.back.forEach((c0, k0) => { if (!c0) return; live.add(c0.uid); const n = node(c0.uid, c0.id), sl = b.querySelectorAll('.backs .sl')[k0]; n.className = `cd r${C[c0.id].rar}${c0.set && i ? ' dn' : ''}`; if (n.parentNode !== sl) sl.append(n); });
+    b.querySelector('.lp').textContent = P.lp; b.querySelector('.lpb i').style.width = Math.min(100, P.lp / LP0 * 100) + '%'; b.querySelector('.hc').textContent = `· 패 ${P.hand.length}`; b.querySelector('.d span').textContent = P.deck.length;
+    const gr = P.grave, gb = b.querySelector('.gr'), last = gr[gr.length - 1]; gb.innerHTML = (last ? `<img src="${artURI(last)}" alt="">` : '') + `<span>${gr.length}</span>`;
+  }
+  s.p[0].hand.forEach((h, k0) => { live.add(h.uid); const n = node(h.uid, h.id); n.className = 'cd r' + C[h.id].rar; if ($('hand').children[k0] !== n) $('hand').insertBefore(n, $('hand').children[k0] || null); });
+  nodes.forEach((n, u) => { if (!live.has(u)) { n.remove(); nodes.delete(u); } }); lay();
+  if (!calm) nodes.forEach((n, u) => {
+    const r = n.getBoundingClientRect(); let o = old.get(u); if (!o && from) o = from; if (!o || !r.width) return; const dx = o.left + o.width / 2 - r.left - r.width / 2, dy = o.top + o.height / 2 - r.top - r.height / 2; if (Math.abs(dx) + Math.abs(dy) < 3) return;
+    n.animate([{ transform: `translate(${dx}px,${dy}px) scale(${o.width / r.width})`, zIndex: 9 }, { transform: 'none', zIndex: 9 }], { duration: ms(300), easing: 'cubic-bezier(.2,.8,.3,1)' });
+  });
+  marks();
+}
+/* 지금 할 수 있는 것에 테두리 */
+function marks() {
+  nodes.forEach(n => { n.classList.remove('can', 'sel', 'tgt', 'off'); n.querySelector('.pv')?.remove(); }); $('b1').classList.remove('tgt'); $('b1').querySelector('.pv')?.remove(); if (!duel || shown !== duel) { $('endb').disabled = true; return; }
+  const my = duel.cur === 0 && !busy && duel.over === null; $('endb').disabled = !my || !!picking;
+  if (picking) { nodes.forEach((n, u) => { if (picking.set.has(u)) n.classList.add(picking.got.includes(u) ? 'sel' : 'tgt'); else if (n.classList.contains('fd')) n.classList.add('off'); }); return; }
+  if (!my) return;
+  duel.p[0].hand.forEach(h => { const n = nodes.get(h.uid); n.classList.toggle('can', canPlay(duel, h)); }); mine(duel, 0).forEach(u => { if (atkTargets(duel, u).length || canAct(duel, u)) nodes.get(u.uid).classList.add('can'); });
+  if (sel) {
+    nodes.get(sel)?.classList.add('sel'); const u = findU(duel, sel); if (u && u.own === 0) for (const x of atkTargets(duel, u)) {
+      const tag = (el, s, bad) => { el.insertAdjacentHTML('beforeend', `<span class="pv${bad ? ' bad' : ''}">${s}</span>`); el.classList.add('tgt'); };
+      if (x === 'face') { tag($('b1'), `직접 공격 −${atkOf(duel, u)}`); $('b1').querySelector('.pv').style.top = '5px'; }
+      else { const v = findU(duel, x), [a, d] = versus(duel, u, v), adv = BEAT[C[u.id].col] === C[v.id].col; tag(nodes.get(x), a > d ? (adv ? '상극 승' : '승') : a < d ? '패' : '무승부', a <= d); }
+    }
+  }
+  const P = duel.p[0]; $('msg').textContent = sel && findU(duel, sel) ? '' : `내 턴 · 소환 ${P.sum}회 남음`;
+}
+
+/* --- 연출 --- */
+const mid = uid => { const n = uid === 'f0' ? $('b0') : uid === 'f1' ? $('b1') : nodes.get(uid); if (!n) return null; const r = n.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2, r] : null; };
+function float(at, s, cls = '') { if (!at) return; const d = document.createElement('div'); d.className = 'ft ' + cls; d.textContent = s; d.style.left = Math.max(60, Math.min(innerWidth - 60, at[0])) + 'px'; d.style.top = at[1] + 'px'; document.body.append(d); d.animate([{ transform: 'translate(-50%,-30%) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-60%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-140%)', opacity: 0 }], { duration: ms(1100) }).onfinish = () => d.remove(); setTimeout(() => d.remove(), 1500); }
+const shake = n => { if (!calm) $('tbl').animate([{ transform: 'none' }, { transform: `translate(${n}px,${-n / 2}px)` }, { transform: `translate(${-n}px,${n / 2}px)` }, { transform: `translate(${n / 2}px,0)` }, { transform: 'none' }], { duration: ms(260) }); };
+async function banner(s, t0 = 700) { const b = $('ban'); b.textContent = s; b.style.display = 'block'; b.animate([{ opacity: 0, letterSpacing: '.5em' }, { opacity: 1, letterSpacing: '.02em', offset: .25 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: ms(t0) }); await nap(t0); b.style.display = 'none'; }
+async function showcase(id, t0) { const s = $('show'); s.innerHTML = big(id); s.classList.add('on'); if (!calm) s.firstChild.animate([{ transform: 'scale(.6) rotate(-6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: ms(200), easing: 'ease-out' }); await nap(t0); s.classList.remove('on'); }
+async function cutin(id) { const c0 = C[id], [a, b] = GROUND[c0.col], x = $('cut'); x.innerHTML = `<div style="background:linear-gradient(100deg,${b},${a} 50%,${b})"><img src="${artURI(id)}" alt=""><h2><small>${RAR[c0.rar]} 소환</small>${c0.name}</h2></div>`; x.classList.add('on'); if (!calm) { x.querySelector('img').animate([{ transform: 'translateX(-90%) scale(1.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: ms(320), easing: 'ease-out' }); x.querySelector('h2').animate([{ transform: 'translateX(90%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: ms(380), easing: 'ease-out' }); } await nap(1250); x.classList.remove('on'); }
+const logs = []; function log(s) { logs.push(s); if (logs.length > 160) logs.shift(); $('log').innerHTML = logs.slice().reverse().join(''); }
+const who = i => i ? foe.name : '나', sub = i => i ? jo(foe.name, '이', '가') : '내가', nmU = (s, uid) => { const u = findU(s, uid) || findB(s, uid); return u ? C[u.id].name : ''; };
+async function play(e0) {
+  const s = e0.s, P = e0.p, at = e0.uid !== undefined ? mid(e0.uid) : null, prev = shown;
+  switch (e0.t) {
+    case 'turn': log(`<hr><b>${s.turn}턴 · ${who(P)}</b>`); render(s); $('msg').textContent = P ? '상대 턴' : '내 턴'; SND.turn(); await banner(P ? '상대 턴' : '내 턴', 800); break;
+    case 'draw': { const q = $('b' + P).querySelector(e0.from ? '.gr' : '.d').getBoundingClientRect(); render(s, q); SND.draw(); if (e0.show) { log(`<div>${sub(P)} <b>${C[e0.show].name}</b> 카드를 찾음</div>`); if (P) await showcase(e0.show, 700); } await nap(P ? 70 : 150); break; }
+    case 'summon': {
+      const u = findU(s, e0.uid), c0 = C[u.id], q = $('b' + P).querySelector(e0.sp ? '.gr' : '.who').getBoundingClientRect(); log(`<div>${sub(P)} <b>${c0.name}</b> ${e0.sp ? '특수 소환' : '소환'}</div>`); if (c0.rar >= 4 && !u.tk) { SND.summon(5); await cutin(u.id); }
+      render(s, q); SND.summon(c0.rar + 1); await nap(230); const w = mid(e0.uid); if (w) { FX.ring(w[0], w[1], HUE[c0.col], 5 + c0.rar); FX.burst(w[0], w[1], HUE[c0.col], 12 + c0.rar * 9, 3 + c0.rar); if (c0.star > 4) { shake(5); thud(60, .6, .4, .3); } } await nap(P ? 420 : 260); break;
+    }
+    case 'tribute': e0.us.forEach(u => { const w = mid(u); if (w) FX.burst(w[0], w[1], '#ffd9e6', 20, 3); }); log('<div>제물을 바침</div>'); render(s); await nap(260); break;
+    case 'spell': case 'trap': log(`<div>${sub(P)} <b>${C[e0.id].name}</b> 발동</div>`); SND[e0.t](); render(s); if (e0.t === 'trap') { stats && P === 0 && stats.traps++; FX.ring(innerWidth / 2, innerHeight / 2, '#ff7355', 12); } await showcase(e0.id, P || e0.t === 'trap' ? 1150 : 620); break;
+    case 'place': log(`<div>${sub(P)} ${e0.set ? '함정을 깔았음' : `<b>${nmU(s, e0.uid)}</b> 설치`}</div>`); render(s, $('b' + P).querySelector('.who').getBoundingClientRect()); SND.tap(); await nap(280); break;
+    case 'atk': { render(s); nodes.get(e0.uid)?.classList.add('sel'); (e0.x === 'face' ? $('b' + (1 - findU(s, e0.uid).own)) : nodes.get(e0.x))?.classList.add('tgt'); await nap(s.cur ? 480 : 160); break; }
+    case 'clash': {
+      const u = findU(s, e0.uid), n = nodes.get(e0.uid), a = mid(e0.uid), w = mid(e0.x === 'face' ? 'f' + (1 - u.own) : e0.x), c0 = C[u.id]; log(`<div><b>${c0.name}</b> ${e0.A} → ${e0.x === 'face' ? '직접 공격' : `<b>${nmU(s, e0.x)}</b> ${e0.D}`}</div>`);
+      if (a && w) { const dx = (w[0] - a[0]) * .86, dy = (w[1] - a[1]) * .8; if (!calm) n.animate([{ transform: 'none', zIndex: 20 }, { transform: `translate(${-dx * .08}px,${-dy * .12}px) scale(1.08)`, zIndex: 20, offset: .3 }, { transform: `translate(${dx}px,${dy}px) scale(1.05)`, zIndex: 20, offset: .55 }, { transform: 'none', zIndex: 20 }], { duration: ms(520), easing: 'ease-in' }); await nap(285); SND.hit(); FX.burst(w[0], w[1], HUE[c0.col], 26, 7); FX.ring(w[0], w[1], '#fff', 9); shake(e0.A >= 2500 ? 9 : 5); if (e0.x !== 'face') { float([a[0], a[1] + (u.own ? -14 : 14)], e0.A, 's'); float(w, e0.D, 's'); if (e0.adv) float([w[0], (a[1] + w[1]) / 2], '상극 +300', 's ' + ((e0.adv > 0) === (u.own === 0) ? 'good' : 'bad')); } await nap(330); }
+      nodes.forEach(x => x.classList.remove('sel', 'tgt')); $('b0').classList.remove('tgt'); $('b1').classList.remove('tgt'); break;
+    }
+    case 'destroy': { log(`<div><b>${C[e0.id].name}</b> 파괴</div>`); const n = nodes.get(e0.uid); if (at) { FX.burst(at[0], at[1], HUE[gkey(C[e0.id])], 34, 6); SND.break(); if (!calm) await Promise.race([n.animate([{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'scale(1.12) rotate(4deg)', opacity: 1, filter: 'brightness(2.4)', offset: .35 }, { transform: 'scale(.5) rotate(-14deg)', opacity: 0, filter: 'brightness(3)' }], { duration: ms(300) }).finished, nap(320)]); } render(s); await nap(110); break; }
+    case 'dmg': { stats && P === 1 && (stats.dmg += e0.n); log(`<div>${who(P)} −${e0.n}</div>`); const b = $('b' + P); render(s); const w = mid('f' + P); float([w[2].left + 105, w[1]], '−' + e0.n, 'bad'); if (!e0.cost) { SND.hit(); shake(Math.min(12, 3 + e0.n / 300)); if (!calm) b.animate([{ background: '#ff7355' }, { background: '#1d080ecc' }], { duration: ms(420) }); } await nap(430); break; }
+    case 'heal': { log(`<div>${who(P)} +${e0.n}</div>`); render(s); const w = mid('f' + P); float([w[2].left + 105, w[1]], '+' + e0.n, 'good'); SND.heal(); await nap(380); break; }
+    case 'buff': { const v = e0.a || e0.d; float(at, (v > 0 ? '+' : '−') + Math.abs(v), 's ' + (v > 0 ? 'good' : 'bad')); if (at) FX.burst(at[0], at[1], v > 0 ? '#b9f5dc' : '#ff9b84', 10, 2.5); render(s); SND.tap(); await nap(260); break; }
+    case 'freeze': case 'mark': float(at, e0.s || '공격 불가', 's'); render(s); await nap(330); break;
+    case 'bounce': case 'steal': case 'pos': case 'morph': if (e0.t === 'morph' && at) FX.burst(at[0], at[1], '#7fe3c4', 30, 4); if (e0.t === 'steal' && at) FX.burst(at[0], at[1], '#ffb3d6', 30, 4); if (e0.t === 'bounce' && nodes.get(e0.uid) && !calm) { log(`<div><b>${nmU(prev, e0.uid)}</b> 패로 되돌아감</div>`); await Promise.race([nodes.get(e0.uid).animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-40px) rotate(20deg) scale(.6)', opacity: 0 }], { duration: ms(260) }).finished, nap(280)]); } SND.tap(); render(s); await nap(260); break;
+    case 'trig': { const w = at || mid(e0.uid); if (e0.uid !== undefined && nodes.get(e0.uid) && !calm) nodes.get(e0.uid).animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: ms(300) }); if (w) FX.ring(w[0], w[1], HUE[gkey(C[e0.id])], 4); await nap(170); break; }
+    case 'coin': float(at, e0.h ? '앞면! +1000' : '뒷면…', 's ' + (e0.h ? 'good' : 'bad')); SND.draw(); await nap(550); break;
+    case 'say': await banner(e0.s, 750); break;
+    case 'mill': log(`<div><b>${C[e0.id].name}</b> 묘지로</div>`); render(s); await showcase(e0.id, 620); break;
+    case 'discard': if (C[e0.id]) log(`<div>${sub(P)} <b>${C[e0.id].name}</b> 버림</div>`); render(s); float(mid('f' + P), '패 버림', 's bad'); await nap(300); break;
+    default: render(s);
+  }
+}
+
+/* --- 진행 --- */
+async function perform(a) {
+  const id = quit; busy = true; closeSheet(); duel.ev = []; apply(duel, a); const ev = duel.ev; duel.ev = null;
+  for (const x of ev) { if (id !== quit) return false; await play(x); } if (id !== quit) return false;
+  render(duel); store.duel = duel.over === null ? { g: cl(duel), foe: foe.id, face: deckFace, stats } : null; save(); return true;
+}
+async function begin(resume) {
+  quit++; const id = quit; audio(); nodes.forEach(n => n.remove()); nodes.clear(); logs.length = 0; sel = picking = null; closeSheet(); let ev = [];
+  if (resume) { duel = resume.g; foe = FOES.find(f => f.id === resume.foe); deckFace = resume.face; stats = resume.stats; duel.ev = null; }
+  else { foe = FOES.find(f => f.id === store.foe); const d = deckOf(store.deck); deckFace = d.face; stats = { dmg: 0, traps: 0 }; duel = newGame(d.list, foe.deck === 'boss' ? BOSSDECK : DECKS.find(x => x.id === foe.deck).list, Math.random() * 2 | 0); ev = duel.ev; duel.ev = null; }
+  for (const i of [0, 1]) { $('b' + i).innerHTML = barHTML(i); $('u' + i).innerHTML = ''; } busy = true; show('duel'); $('side').innerHTML = big(foe.face) + `<p class="kw">카드에 마우스를 올리면 여기에 자세히 보여요.</p>`;
+  if (ev.length) { render(ev[0].s); log(`<div><b>${foe.name}</b> “${foe.hi}”</div>`); $('msg').textContent = foe.hi; await banner(jo(foe.name, '과', '와') + '의 결투', 1100); await banner(duel.cur ? '상대가 먼저' : '내가 먼저', 800); for (const x of ev) { if (id !== quit) return; await play(x); } if (id !== quit) return; }
+  render(duel); store.duel = { g: cl(duel), foe: foe.id, face: deckFace, stats }; save(); flow();
+}
+async function flow() { // 차례를 넘겨 가며 진행
+  const id = quit;
+  while (duel.cur === 1 && duel.over === null) {
+    busy = true; marks(); $('msg').textContent = `${jo(foe.name, '이', '가')} 생각하는 중…`; await nap(380); if (id !== quit) return;
+    const a = aiPick(duel, foe.lv), op = trapOptions(duel, a); if (op.length) { a.resp = await askTrap(a, op); if (id !== quit) return; } if (!await perform(a)) return;
+  }
+  if (duel.over !== null) return finish(); busy = false; render(duel);
+}
+async function askTrap(a, op) {
+  let s; if (a.t === 'atk') { const u = findU(duel, a.u); s = `상대의 ${jo(C[u.id].name, '이', '가')} ${a.x === 'face' ? '나를 직접' : '내 ' + jo(C[findU(duel, a.x).id].name, '을', '를')} 공격하려 해요. (공격력 ${atkOf(duel, u)})`; }
+  else { const c0 = C[duel.p[1].hand.find(h => h.uid === a.h).id]; s = a.t === 'sum' ? `상대가 ★${c0.star} ${jo(c0.name, '을', '를')} 소환하려 해요. (공격력 ${c0.atk})` : `상대가 ${jo(c0.name, '을', '를')} 쓰려 해요. ${c0.tx}`; }
+  SND.trap(); const r = await modal(`<h2>함정을 발동할까요?</h2><p>${s}</p><div class="pick" style="margin-top:12px">${op.map(b => `<div>${cardEl(b.id, `data-tr="${b.uid}"`)}<p style="font-size:13px;line-height:1.35;margin-top:5px;color:var(--dim)">${C[b.id].tx.replace(/【.*?】 ?/, '')}</p></div>`).join('')}</div><div class="row"><button data-m="pass">그냥 두기</button></div>`, false); return typeof r === 'number' ? r : null;
+}
+async function mineAct(a) { if (busy) return; a.resp = aiRespond(duel, a, foe.lv); sel = null; if (await perform(a)) flow(); }
+function finish() {
+  const w = duel.over === 0; if (w) store.wins[foe.id] = (store.wins[foe.id] || 0) + 1; store.duel = null; save(); SND[w ? 'win' : 'lose'](); if (w) for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.2 + Math.random() * .4), ['#b9f5dc', '#ffb3d6', '#ffd777'][i % 3], 40, 8), i * 220);
+  setTimeout(() => modal(`<div style="text-align:center"><h2 style="font-size:52px;margin:6px 0 12px">${w ? '승리' : '패배'}</h2><img src="${artURI(foe.face)}" alt="" style="width:120px;border-radius:16px"><p style="margin:10px 0 4px"><b>${foe.name}</b> “${w ? foe.lose : foe.win}”</p><p style="color:var(--dim);font-size:15px">${duel.turn}턴 · 준 피해 ${stats.dmg} · 발동한 함정 ${stats.traps}장</p></div><div class="row"><button class="go" data-m="again">다시 결투</button><button data-m="other">상대 고르기</button><button data-m="home">처음으로</button></div>`, false).then(r => { if (r === 'again') begin(); else { quit++; duel = null; show(r === 'home' ? 'home' : 'ready'); } }), w ? 1300 : 800);
+}
+
+/* --- 내 조작 --- */
+function closeSheet() { $('sheet').className = ''; }
+function sheet(id, sub, btns, lo) { const c0 = C[id]; $('sheet').innerHTML = `<h3>${c0.name}<small>${sub}</small></h3><p>${c0.fl ? '<i>' + c0.tx + '</i>' : c0.tx}</p><div class="bt">${btns}</div>`; $('sheet').className = 'on' + (lo ? ' lo' : ''); }
+function pickUnits(uids, n, msg, ex) { // 필드에서 n장 고르기
+  closeSheet(); return new Promise(r => { picking = { set: new Set(uids), n, got: [], r }; marks(); const no = $('sheet'); no.innerHTML = `<h3 style="margin-bottom:9px">${msg}</h3><div class="bt">${ex ? `<button class="go" data-a="pself">${ex}</button>` : ''}<button data-a="pcancel">취소</button></div>`; no.className = 'on lo'; });
+}
+function endPick(v) { const q = picking; picking = null; closeSheet(); marks(); q.r(v); }
+async function choose(xs, tg) { // 효과 대상 고르기 → 값 | undefined(대상 없음) | null(취소)
+  if (!xs || !xs.length) return undefined; if (typeof xs.find(x => x !== 0) === 'string') { const r = await pickCard(xs.map(i => ({ id: i, key: i })), tg.m); return r && r[0] ? r[0] : null; }
+  const real = xs.filter(x => x !== 0); if (!real.length) return 0; const r = await pickUnits(real, 1, tg.m + ' 1장을 고르세요', xs.includes(0) ? '이 유닛 자신에게' : ''); return r === 'self' ? 0 : r ? r[0] : null;
+}
+async function useHand(uid, how) {
+  const h = duel.p[0].hand.find(x => x.uid === uid); if (!h || busy) return; const c0 = C[h.id]; sel = null; closeSheet();
+  if (c0.k === 't') return mineAct({ t: 'set', h: uid });
+  if (c0.k === 's') { const x = c0.tg ? await choose(targets(duel, 0, c0.tg, h), c0.tg) : undefined; if (x === null) return marks(); return mineAct({ t: 'sp', h: uid, x }); }
+  const n = need(c0), f = mine(duel, 0); let tr = []; if (n) { tr = f.length === n ? f.map(u => u.uid) : await pickUnits(f.map(u => u.uid), n, `제물로 바칠 유닛 ${n}장을 고르세요`); if (!tr) return marks(); }
+  const x = c0.tg ? await choose(summonTargets(duel, h, tr), c0.tg) : undefined; if (x === null) return marks(); mineAct({ t: 'sum', h: uid, pos: how, tr, x });
+}
+async function useAct(uid) { const u = findU(duel, uid), c0 = C[u.id]; closeSheet(); const x = c0.atg ? await choose(targets(duel, 0, c0.atg), c0.atg) : undefined; if (x === null) return marks(); mineAct({ t: 'act', u: uid, x }); }
+function tapHand(uid) {
+  const h = duel.p[0].hand.find(x => x.uid === uid), c0 = C[h.id]; if (sel === uid) { sel = null; closeSheet(); return marks(); } sel = uid; marks(); SND.tap(); const ok = duel.cur === 0 && !busy && canPlay(duel, h); let b = '';
+  if (ok) b = c0.k === 'u' ? `<button class="go" data-use="atk">공격 표시로 소환</button><button data-use="def">수비 표시로 소환</button>` : c0.k === 't' ? '<button class="go" data-use="set">함정 깔기</button>' : '<button class="go" data-use="cast">발동</button>';
+  else if (duel.cur === 0 && !busy) { const P = duel.p[0]; b = `<span style="flex:1 1 100%;font-size:14px;font-weight:700;color:#b3261e">${c0.k === 'u' ? (!P.sum ? '이번 턴에는 더 소환할 수 없어요.' : mine(duel, 0).length < need(c0) ? `제물로 바칠 내 유닛이 ${need(c0)}장 있어야 해요.` : '필드에 빈자리가 없어요.') : (c0.k === 't' || c0.kind === '지속') && !P.back.some(x => !x) ? '마법·함정 자리가 꽉 찼어요.' : '지금은 쓸 대상이 없거나 조건이 맞지 않아요.'}</span>`; }
+  sheet(h.id, `${RAR[c0.rar]}${c0.k === 'u' ? ` · ★${c0.star} · ${COL[c0.col].n} · ${c0.atk}/${c0.def}` : ` · ${c0.kind === '일반' ? '마법' : c0.kind}`}`, b + '<button data-a="unsel">닫기</button>');
+}
+function tapMine(uid) {
+  const u = findU(duel, uid), c0 = C[u.id]; if (sel === uid) { sel = null; closeSheet(); return marks(); } sel = uid; closeSheet(); marks(); SND.tap(); const my = duel.cur === 0 && !busy, at = my ? atkTargets(duel, u) : []; let b = '';
+  if (my && canAct(duel, u)) b += `<button class="go" data-act="${uid}">효과 발동</button>`; if (my && canPos(duel, u)) b += `<button data-pos="${uid}">${u.pos === 'atk' ? '수비 표시로' : '공격 표시로'}</button>`;
+  sheet(u.id, at.length ? '빛나는 상대를 누르면 공격해요' : my ? (duel.turn < 2 ? '첫 턴에는 공격할 수 없어요' : u.pos === 'def' ? '수비 표시라 공격할 수 없어요' : u.fz ? '이번 턴에는 공격할 수 없어요' : u.n ? '이번 턴 공격을 마쳤어요' : !foes(duel, 0).length ? '막 소환해서 직접 공격은 다음 턴부터예요' : '') : '', b + `<button data-info="${uid}">자세히</button><button data-a="unsel">취소</button>`, 1);
+}
+async function endTurn() {
+  if (busy || picking || duel.cur) return; sel = null; closeSheet(); const over = duel.p[0].hand.length - HANDMAX; let drop = [];
+  if (over > 0) { drop = await pickCard(duel.p[0].hand.map(h => ({ id: h.id, key: h.uid })), `버릴 카드 ${over}장`, over); if (!drop) return; drop = drop.map(Number); } mineAct({ t: 'end', drop });
+}
+const ACTS = {
+  home: () => show('home'), ready: () => show('ready'), start: () => begin(), resume: () => store.duel && begin(store.duel), deck: () => openBook('deck'), book: () => openBook('book'), rules: () => modal(RULES), end: endTurn,
+  mute: () => { store.mute = !store.mute; save(); drawHome(); if (!store.mute) { audio(); SND.heal(); } }, unsel: () => { sel = null; closeSheet(); marks(); }, pcancel: () => endPick(null), pself: () => endPick('self'),
+  usedeck: () => { store.deck = 'm' + bk.slot; save(); show('ready'); }, cleard: () => { store.decks[bk.slot] = []; save(); drawBook(); },
+  loadd: async () => { const r = await modal(`<h2>어떤 덱을 불러올까요?</h2><div class="rule">${DECKS.map(d => `<button class="dk" data-m="d${d.id}"><img src="${artURI(d.face)}" alt=""><div><b>${d.name}</b><small>${d.tx}</small></div></button>`).join('')}</div><div class="row"><button data-m="x">취소</button></div>`); if (r && r[0] === 'd') { store.decks[bk.slot] = DECKS.find(d => d.id === r.slice(1)).list.slice(); save(); drawBook(); } },
+  filld: () => { const D = store.decks[bk.slot], cnt = i => D.filter(x => x === i).length, top3 = Object.keys(COL).sort((a, b) => D.filter(i => C[i].col === b).length - D.filter(i => C[i].col === a).length)[0]; const pool = shuffle(ORDER.slice()); let guard = 0; while (D.length < 30 && guard++ < 4000) { const un = D.filter(i => C[i].k === 'u').length, bigN = D.filter(i => C[i].star > 4).length, i = pool[Math.random() * pool.length | 0], c0 = C[i]; if (cnt(i) >= LIMIT[c0.rar]) continue; if (c0.k === 'u' ? un >= 20 || (c0.star > 4 && bigN >= 6) || (c0.col !== top3 && Math.random() < .8) : D.length - un >= 10) continue; D.push(i); } save(); drawBook(); },
+  menu: async () => { const r = await modal(`<h2>메뉴</h2><div class="rule"><button data-m="spd">${store.spd === 2 ? '빠르게 진행 중 · 보통으로' : '보통 속도 · 빠르게'}</button><button data-m="snd">${store.mute ? '소리 켜기' : '소리 끄기'}</button><button data-m="rules">규칙 보기</button><button data-m="log">지나간 기록</button><button data-m="out">저장하고 나가기</button><button data-m="give">항복하기</button></div><div class="row"><button class="go" data-m="x">계속하기</button></div>`); if (r === 'spd') { store.spd = 3 - store.spd; save(); } if (r === 'snd') { store.mute = !store.mute; save(); } if (r === 'rules') modal(RULES); if (r === 'log') modal(`<h2>지나간 기록</h2><div id="log2" style="font-size:15px;color:var(--dim)">${logs.slice().reverse().join('')}</div><div class="row"><button class="go" data-m="x">닫기</button></div>`); if (r === 'out') { quit++; duel = null; closeSheet(); show('home'); } if (r === 'give') { quit++; duel.over = 1; finish(); } }
+};
+document.addEventListener('click', ev => {
+  if (held) { held = false; return; } const q = s => ev.target.closest(s); let b;
+  if (q('#show') || q('#cut')) return wake && wake();
+  if (b = q('[data-m]')) { if (b.dataset.m === 'pick') return closeM([...$('mbox').querySelectorAll('.sel')].map(x => x.dataset.pk)); return closeM(b.dataset.m === 'x' ? null : b.dataset.m); }
+  if (b = q('[data-tr]')) return closeM(+b.dataset.tr);
+  if (b = q('[data-pk]')) { const n = +$('pok').dataset.n, on = [...$('mbox').querySelectorAll('.sel')]; if (b.classList.contains('sel')) b.classList.remove('sel'); else { if (on.length >= n) on[0].classList.remove('sel'); b.classList.add('sel'); } $('pinfo').innerHTML = `<b>${C[b.dataset.id].name}</b> ${C[b.dataset.id].tx}`; $('pok').disabled = $('mbox').querySelectorAll('.sel').length !== n; return; }
+  if (ev.target.id === 'modal' && $('modal').dataset.can) return closeM(null);
+  if (b = q('[data-a]')) { audio(); return ACTS[b.dataset.a](); }
+  if (b = q('[data-foe]')) { store.foe = b.dataset.foe; save(); return drawReady(); } if (b = q('[data-dk]')) { store.deck = b.dataset.dk; save(); return drawReady(); }
+  if (b = q('[data-slot]')) { bk.slot = +b.dataset.slot; return drawBook(); } if (b = q('[data-col]')) { bk.col = b.dataset.col; return drawBook(); }
+  if (b = q('[data-more]')) { store.decks[bk.slot].push(b.dataset.more); save(); return drawBook(); } if (b = q('[data-less]')) { const D = store.decks[bk.slot]; D.splice(D.indexOf(b.dataset.less), 1); save(); return drawBook(); }
+  if (b = q('[data-use]')) return useHand(sel, b.dataset.use); if (b = q('[data-act]')) return useAct(+b.dataset.act); if (b = q('[data-pos]')) return mineAct({ t: 'pos', u: +b.dataset.pos }); if (b = q('[data-info]')) return detail(findU(duel, +b.dataset.info).id, findU(duel, +b.dataset.info));
+  if (b = q('[data-gr]')) { const l = shown.p[+b.dataset.gr].grave; return modal(`<h2>${+b.dataset.gr ? '상대' : '내'} 묘지</h2><div class="pick">${l.slice().reverse().map(i => cardEl(i, 'data-look="1"')).join('') || '<p style="grid-column:1/-1;color:var(--dim)">아직 비어 있어요.</p>'}</div><div class="row"><button data-m="x">닫기</button></div>`); }
+  const cd = q('.cd'), face = q('#b1');
+  if (scr === 'duel' && duel && !q('#modal') && !q('#side')) {
+    const uid = cd && +cd.dataset.uid;
+    if (picking) { if (cd && picking.set.has(uid)) { const G = picking.got; G.includes(uid) ? G.splice(G.indexOf(uid), 1) : G.push(uid); if (G.length === picking.n) endPick(G); else marks(); } return; }
+    const su = sel && findU(duel, sel), at = su && su.own === 0 && !busy ? atkTargets(duel, su) : [];
+    if (face && at.includes('face') && !(cd && cd.classList.contains('dn'))) return mineAct({ t: 'atk', u: sel, x: 'face' });
+    if (cd && uid) { if (at.includes(uid)) return mineAct({ t: 'atk', u: sel, x: uid }); if (cd.closest('#hand')) return tapHand(uid); const u = findU(duel, uid); if (u && u.own === 0) return tapMine(uid); if (cd.classList.contains('dn')) return; return detail(cd.dataset.id, u); }
+    if (!q('#sheet') && sel) ACTS.unsel(); return;
+  }
+  if (cd) detail(cd.dataset.id);
+});
+/* 길게 누르기·오른쪽 클릭 = 자세히 */
+let held = false, hold = 0; const peek = n => { if (n && !n.classList.contains('dn') && !n.closest('#mbox .big')) { if ($('modal').classList.contains('on')) return false; detail(n.dataset.id, duel && n.dataset.uid ? findU(duel, +n.dataset.uid) : null); return true; } return false; };
+document.addEventListener('pointerdown', ev => { held = false; const n = ev.target.closest('.cd'); clearTimeout(hold); if (n && ev.button === 0 && !picking) hold = setTimeout(() => { held = peek(n); }, 480); });
+for (const x of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(x, ev => { if (x !== 'pointermove' || Math.abs(ev.movementX) + Math.abs(ev.movementY) > 3) clearTimeout(hold); });
+document.addEventListener('contextmenu', ev => { const n = ev.target.closest('.cd'); if (n) { ev.preventDefault(); if (ev.pointerType === 'mouse') peek(n); } });
+document.addEventListener('mouseover', ev => { const n = ev.target.closest('#tbl .cd'); if (n && duel && !n.classList.contains('dn')) $('side').innerHTML = big(n.dataset.id, n.dataset.uid && findU(duel, +n.dataset.uid)) + extra(n.dataset.id, findU(duel, +n.dataset.uid)); });
+document.addEventListener('keydown', ev => { if (ev.target.matches('input,select')) return; if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList.contains('cd')) { ev.preventDefault(); ev.target.click(); } else if (ev.key === 'Escape') { if ($('modal').classList.contains('on')) { if ($('modal').dataset.can) closeM(null); } else if (picking) endPick(null); else if (sel) ACTS.unsel(); } else if (ev.key === 'e' && scr === 'duel' && !$('modal').classList.contains('on')) endTurn(); });
+$('q').addEventListener('input', drawBook); $('rar').addEventListener('change', drawBook);
+new ResizeObserver(fit).observe($('tbl'));
+/* 새 버전으로 바뀌어도 하던 결투를 잇는다 */
+const boot = d => { if (d && d.scr === 'duel' && store.duel) begin(store.duel); else drawHome(); };
+window.claude?.hot?.snapshot?.(() => ({ scr: duel ? 'duel' : 'home' }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+
+</script></body></html>
